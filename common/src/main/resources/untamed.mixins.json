@@ -6,6 +6,7 @@
   "mixins": [
     "ActivityInvoker",
     "SensorTypeInvoker"
+    "WolfMixin"
   ],
   "injectors": {
     "defaultRequire": 1
