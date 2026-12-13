@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.untamed.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "ActivityInvoker",
+    "SensorTypeInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

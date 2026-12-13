@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT, ARR (Assets)"
+issueTrackerURL = "https://github.com/Globox1997/Untamed/issues"
+
+[[mods]]
+modId = "untamed"
+version = "${version}"
+displayName = "Untamed"
+displayURL = "https://www.curseforge.com/minecraft/mc-mods/untamed"
+iconFile = "assets/untamed/icon.png"
+authors = "Globox_Z, Herobrot"
+description = '''Explore untamed mobs'''
+
+[[mixins]]
+config = "untamed.mixins.json"
+
+[[dependencies.untamed]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.untamed]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.untamed]]
+modId = "cloth_config"
+type = "required"
+versionRange = "[${cloth_config_version},)"
+ordering = "NONE"
+side = "BOTH"

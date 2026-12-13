@@ -32,6 +32,10 @@ bin/
 
 run/
 
+# loader run directories
+
+runs/
+
 # java
 
 hs_err_*.log
