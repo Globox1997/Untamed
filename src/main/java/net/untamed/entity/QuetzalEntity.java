@@ -1,7 +1,6 @@
 package net.untamed.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -13,6 +12,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +25,9 @@ import net.untamed.entity.ai.quetzal.QuetzalDisplayFlightGoal;
 import net.untamed.init.EntityInit;
 import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 public class QuetzalEntity extends AbstractBirdEntity {
 
@@ -43,10 +46,10 @@ public class QuetzalEntity extends AbstractBirdEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 6.0D).add(Attributes.FLYING_SPEED, 0.4D).add(Attributes.MOVEMENT_SPEED, 0.2D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 6.0D).add(Attributes.FLYING_SPEED, 0.4D).add(Attributes.MOVEMENT_SPEED, 0.2D);
     }
 
-    public static boolean checkQuetzalEntitySpawnRules(EntityType<QuetzalEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkQuetzalEntitySpawnRules(EntityType<QuetzalEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         return !levelAccessor.getBiome(blockPos).is(BiomeTags.IS_JUNGLE) ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
                 : isBrightEnoughToSpawn(levelAccessor, blockPos) && levelAccessor.getBlockState(blockPos.below()).is(TagInit.QUETZALS_SPAWNABLE_ON);
     }
@@ -85,7 +88,7 @@ public class QuetzalEntity extends AbstractBirdEntity {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        return EntityInit.QUETZAL.create(serverLevel);
+        return EntityInit.QUETZAL.create(serverLevel, EntitySpawnReason.BREEDING);
     }
 
     @Override
@@ -95,7 +98,7 @@ public class QuetzalEntity extends AbstractBirdEntity {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         SpawnGroupData result = super.finalizeSpawn(serverLevelAccessor, difficultyInstance, mobSpawnType, spawnGroupData);
         this.setPlumes(!this.isBaby() && this.random.nextFloat() < PLUMES_CHANCE);
         return result;
@@ -123,8 +126,8 @@ public class QuetzalEntity extends AbstractBirdEntity {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.seedTicks > 0 && --this.seedTicks == 0 && !this.carriedSeed.isEmpty()) {
             float roll = this.random.nextFloat();
             ItemStack drop = roll < SAPLING_CHANCE ? new ItemStack(Items.JUNGLE_SAPLING) : roll < SEED_DROP_CHANCE ? this.carriedSeed : ItemStack.EMPTY;
@@ -138,13 +141,13 @@ public class QuetzalEntity extends AbstractBirdEntity {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.setPlumes(compoundTag.getBoolean("Plumes"));
+        this.setPlumes(compoundTag.getBooleanOr("Plumes", false));
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         compoundTag.putBoolean("Plumes", this.hasPlumes());
     }

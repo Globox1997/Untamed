@@ -9,8 +9,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.Biome;
@@ -21,6 +22,7 @@ import net.untamed.entity.ai.herd.FollowLeaderGoal;
 import net.untamed.init.SoundInit;
 import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.server.level.ServerLevel;
 
 public class BisonEntity extends HerdBovineEntity {
 
@@ -45,10 +47,10 @@ public class BisonEntity extends HerdBovineEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 36.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.22D).add(Attributes.ATTACK_DAMAGE, 4.0D).add(Attributes.ATTACK_KNOCKBACK, 0.5D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 36.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.22D).add(Attributes.ATTACK_DAMAGE, 4.0D).add(Attributes.ATTACK_KNOCKBACK, 0.5D);
     }
 
-    public static boolean checkBisonEntitySpawnRules(EntityType<BisonEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkBisonEntitySpawnRules(EntityType<BisonEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(ConventionalBiomeTags.IS_PLAINS)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -62,7 +64,7 @@ public class BisonEntity extends HerdBovineEntity {
 
     @Override
     public boolean isRestTime() {
-        return this.level().isNight();
+        return this.level().isDarkOutside();
     }
 
     @Override
@@ -95,7 +97,7 @@ public class BisonEntity extends HerdBovineEntity {
     @Override
     public void grazeAt(BlockPos pos) {
         super.grazeAt(pos);
-        if (this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && this.level().getBlockState(pos).is(Blocks.SNOW)) {
+        if ((this.level() instanceof ServerLevel griefLevel && griefLevel.getGameRules().get(GameRules.MOB_GRIEFING)) && this.level().getBlockState(pos).is(Blocks.SNOW)) {
             this.level().destroyBlock(pos, false);
         }
     }

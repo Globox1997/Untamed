@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "C": {
-      "tag": "untamed:arrow_claws"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "F": {
-      "item": "minecraft:feather"
-    }
+    "C": "#untamed:arrow_claws",
+    "S": "minecraft:stick",
+    "F": "minecraft:feather"
   },
   "pattern": [
     "C",

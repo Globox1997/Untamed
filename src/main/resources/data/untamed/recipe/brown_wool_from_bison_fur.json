@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "building",
   "ingredients": [
-    {
-      "item": "untamed:bison_fur"
-    },
-    {
-      "item": "untamed:bison_fur"
-    }
+    "untamed:bison_fur",
+    "untamed:bison_fur"
   ],
   "result": {
     "count": 1,

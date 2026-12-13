@@ -14,10 +14,11 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.TemptGoal;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -35,6 +36,8 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public class GazelleEntity extends HerdBovineEntity {
 
@@ -101,14 +104,14 @@ public class GazelleEntity extends HerdBovineEntity {
     protected void registerSpeciesGoals() {
         this.goalSelector.addGoal(1, new GazelleFleeGoal(this));
         this.goalSelector.addGoal(2, new StottingGoal(this));
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.of(TagInit.GAZELLE_FOOD), false));
+        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(TagInit.GAZELLE_FOOD)), false));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.26D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.26D);
     }
 
-    public static boolean checkGazelleEntitySpawnRules(EntityType<GazelleEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkGazelleEntitySpawnRules(EntityType<GazelleEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_SAVANNA) ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
                 : isBrightEnoughToSpawn(levelAccessor, blockPos) && levelAccessor.getBlockState(blockPos.below()).is(TagInit.GAZELLES_SPAWNABLE_ON);
@@ -126,7 +129,7 @@ public class GazelleEntity extends HerdBovineEntity {
 
     @Override
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 4000L && time <= 9000L;
     }
 
@@ -153,8 +156,8 @@ public class GazelleEntity extends HerdBovineEntity {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         this.updateScanning();
         if (--this.predatorScanCooldown <= 0) {
             this.predatorScanCooldown = PREDATOR_SCAN_INTERVAL;
@@ -181,7 +184,7 @@ public class GazelleEntity extends HerdBovineEntity {
     private void scanForPredators() {
         double range = this.getDetectionRange();
         List<LivingEntity> predators = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(range, 6.0D, range),
-                entity -> entity.isAlive() && entity.getType().is(TagInit.GAZELLE_PREDATORS));
+                entity -> entity.isAlive() && entity.is(TagInit.GAZELLE_PREDATORS));
         LivingEntity closest = null;
         double closestSqr = Double.MAX_VALUE;
         for (LivingEntity predator : predators) {
@@ -295,7 +298,7 @@ public class GazelleEntity extends HerdBovineEntity {
             return;
         }
         this.setDeltaMovement(dirX * LEAP_FORWARD, LEAP_VELOCITY, dirZ * LEAP_FORWARD);
-        this.hasImpulse = true;
+        this.needsSync = true;
         this.leapCooldown = LEAP_COOLDOWN;
     }
 

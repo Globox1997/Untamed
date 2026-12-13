@@ -13,6 +13,7 @@ import net.untamed.entity.BlackBearEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import net.untamed.entity.ai.LandUtils;
 
 public class TearLogGoal extends Goal {
 
@@ -43,7 +44,7 @@ public class TearLogGoal extends Goal {
             return false;
         }
         BlockPos feet = this.bear.blockPosition();
-        this.log = BlockPos.findClosestMatch(feet, SEARCH_RANGE, 1, pos -> pos.getY() <= feet.getY() && this.bear.level().getBlockState(pos).is(BlockTags.LOGS))
+        this.log = LandUtils.findClosestMatch(feet, SEARCH_RANGE, 1, pos -> pos.getY() <= feet.getY() && this.bear.level().getBlockState(pos).is(BlockTags.LOGS))
                 .map(BlockPos::immutable).orElse(null);
         if (this.log == null) {
             this.nextAttemptTime = this.bear.level().getGameTime() + COOLDOWN / 4;

@@ -176,7 +176,7 @@ public class SnowLeopardAmbushGoal extends Goal {
         if (distance > 1.0E-4D) {
             double speed = Mth.clamp(distance * LEAP_SPEED_PER_BLOCK, LEAP_MIN_SPEED, LEAP_MAX_SPEED);
             this.leopard.setDeltaMovement(dx / distance * speed, LEAP_VERTICAL, dz / distance * speed);
-            this.leopard.hasImpulse = true;
+            this.leopard.needsSync = true;
         }
         this.leopard.startPounce();
         this.stage = Stage.CHASE;
@@ -192,7 +192,7 @@ public class SnowLeopardAmbushGoal extends Goal {
         if (this.attackCooldown > 0) {
             this.attackCooldown--;
         } else if (this.leopard.isWithinMeleeAttackRange(this.prey)) {
-            this.leopard.doHurtTarget(this.prey);
+            this.leopard.doHurtTarget(getServerLevel(this.leopard), this.prey);
             this.attackCooldown = ATTACK_COOLDOWN;
         }
         double distance = this.leopard.distanceTo(this.prey);

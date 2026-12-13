@@ -1,8 +1,6 @@
 package net.untamed.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -19,7 +17,7 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.ResetUniversalAngerTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -27,6 +25,12 @@ import net.untamed.entity.ai.panther.*;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 
 public abstract class AbstractBigCatEntity extends Animal implements NeutralMob {
 
@@ -43,9 +47,9 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
 
     private int restVariant;
     private int warningSoundTicks;
-    private int remainingPersistentAngerTime;
+    private long persistentAngerEndTime = NO_ANGER_END_TIME;
     @Nullable
-    private UUID persistentAngerTarget;
+    private EntityReference<LivingEntity> persistentAngerTarget;
     private int hunger;
     private int alarmTicks;
     private int timedPoseTicks;
@@ -137,7 +141,7 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        if (!(this.getType().create(serverLevel) instanceof AbstractBigCatEntity cub)) {
+        if (!(this.getType().create(serverLevel, EntitySpawnReason.BREEDING) instanceof AbstractBigCatEntity cub)) {
             return null;
         }
         cub.motherUUID = this.getUUID();
@@ -161,7 +165,7 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new BigCatGroupData();
         }
@@ -191,8 +195,8 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
@@ -304,11 +308,11 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
     }
 
     @Override
-    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity) {
+    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity, DamageSource killSource) {
         if (this.isPreyType(livingEntity)) {
             this.feed(this.getPreyFeedValue(livingEntity));
         }
-        return super.killedEntity(serverLevel, livingEntity);
+        return super.killedEntity(serverLevel, livingEntity, killSource);
     }
 
     public boolean isAlarmed() {
@@ -320,8 +324,8 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float f) {
-        boolean result = super.hurt(damageSource, f);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float f) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, f);
         if (result && !this.level().isClientSide()) {
             this.alarm(200);
             this.clearPantherPose(PantherPose.RESTING);
@@ -350,7 +354,7 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
 
     public void provokeBy(Player player) {
         this.setTarget(player);
-        this.setPersistentAngerTarget(player.getUUID());
+        this.setPersistentAngerTarget(EntityReference.of(player));
         this.startPersistentAngerTimer();
         this.playerTolerance.remove(player.getUUID());
     }
@@ -435,49 +439,49 @@ public abstract class AbstractBigCatEntity extends Animal implements NeutralMob 
 
     @Override
     public void startPersistentAngerTimer() {
-        this.setRemainingPersistentAngerTime(PERSISTENT_ANGER_TIME.sample(this.random));
+        this.setTimeToRemainAngry(PERSISTENT_ANGER_TIME.sample(this.random));
     }
 
     @Override
-    public void setRemainingPersistentAngerTime(int i) {
-        this.remainingPersistentAngerTime = i;
+    public void setPersistentAngerEndTime(long endTime) {
+        this.persistentAngerEndTime = endTime;
     }
 
     @Override
-    public int getRemainingPersistentAngerTime() {
-        return this.remainingPersistentAngerTime;
+    public long getPersistentAngerEndTime() {
+        return this.persistentAngerEndTime;
     }
 
     @Override
-    public void setPersistentAngerTarget(@Nullable UUID uUID) {
-        this.persistentAngerTarget = uUID;
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {
+        this.persistentAngerTarget = target;
     }
 
     @Nullable
     @Override
-    public UUID getPersistentAngerTarget() {
+    public EntityReference<LivingEntity> getPersistentAngerTarget() {
         return this.persistentAngerTarget;
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
         this.readPersistentAngerSaveData(this.level(), compoundTag);
-        this.hunger = compoundTag.getInt("Hunger");
-        this.motherUUID = compoundTag.hasUUID("Mother") ? compoundTag.getUUID("Mother") : null;
-        this.denPos = NbtUtils.readBlockPos(compoundTag, "Den").orElse(null);
+        this.hunger = compoundTag.getIntOr("Hunger", 0);
+        this.motherUUID = compoundTag.read("Mother", UUIDUtil.CODEC).orElse(null);
+        this.denPos = compoundTag.read("Den", BlockPos.CODEC).orElse(null);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         this.addPersistentAngerSaveData(compoundTag);
         compoundTag.putInt("Hunger", this.hunger);
         if (this.motherUUID != null) {
-            compoundTag.putUUID("Mother", this.motherUUID);
+            compoundTag.store("Mother", UUIDUtil.CODEC, this.motherUUID);
         }
         if (this.denPos != null) {
-            compoundTag.put("Den", NbtUtils.writeBlockPos(this.denPos));
+            compoundTag.store("Den", BlockPos.CODEC, this.denPos);
         }
     }
 

@@ -10,9 +10,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -22,6 +23,7 @@ import net.untamed.entity.ai.snowleopard.SnowLeopardAmbushGoal;
 import net.untamed.init.ConfigInit;
 import net.untamed.init.SoundInit;
 import net.untamed.init.TagInit;
+import net.minecraft.server.level.ServerLevel;
 
 public class SnowLeopardEntity extends AbstractBigCatEntity {
 
@@ -49,11 +51,11 @@ public class SnowLeopardEntity extends AbstractBigCatEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 22.0D).add(Attributes.FOLLOW_RANGE, 20.0D).add(Attributes.MOVEMENT_SPEED, 0.28D)
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 22.0D).add(Attributes.FOLLOW_RANGE, 20.0D).add(Attributes.MOVEMENT_SPEED, 0.28D)
                 .add(Attributes.ATTACK_DAMAGE, 5.0D).add(Attributes.SAFE_FALL_DISTANCE, 8.0D).add(Attributes.STEP_HEIGHT, 1.0D).add(Attributes.JUMP_STRENGTH, 0.5D);
     }
 
-    public static boolean checkSnowLeopardEntitySpawnRules(EntityType<SnowLeopardEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkSnowLeopardEntitySpawnRules(EntityType<SnowLeopardEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(TagInit.SNOW_LEOPARD_HABITAT)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -62,7 +64,7 @@ public class SnowLeopardEntity extends AbstractBigCatEntity {
 
     @Override
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return (time >= 3000L && time <= 10000L) || (time >= 16000L && time <= 21000L);
     }
 
@@ -87,8 +89,8 @@ public class SnowLeopardEntity extends AbstractBigCatEntity {
 
     @Override
     public boolean isPreyType(LivingEntity entity) {
-        return entity.getType().is(TagInit.SNOW_LEOPARD_PREY)
-                || (ConfigInit.CONFIG.snowLeopardsHuntLivestock && entity.getType().is(TagInit.SNOW_LEOPARD_LIVESTOCK_PREY));
+        return entity.is(TagInit.SNOW_LEOPARD_PREY)
+                || (ConfigInit.CONFIG.snowLeopardsHuntLivestock && entity.is(TagInit.SNOW_LEOPARD_LIVESTOCK_PREY));
     }
 
     @Override
@@ -102,8 +104,8 @@ public class SnowLeopardEntity extends AbstractBigCatEntity {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if ((this.tickCount + this.getId()) % GREET_CHECK_INTERVAL == 0) {
             this.tryGreet();
         }

@@ -1,11 +1,6 @@
 ### Added:
-- Gazelle
-- Raccoon
-- Snow Leopard
-- Quetzal
-- Bluewing
-- Couple of animal item drops
+- 
 ### Fixed:
 - 
 ### Changed:
-- 
+- Updated to mc 26.3

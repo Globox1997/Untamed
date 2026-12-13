@@ -1,19 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.BluewingEntity;
-import org.jetbrains.annotations.NotNull;
+import net.untamed.entity.render.state.BluewingRenderState;
 
 @Environment(EnvType.CLIENT)
-public class BluewingModel<T extends BluewingEntity> extends HierarchicalModel<T> {
+public class BluewingModel extends EntityModel<BluewingRenderState> {
 
     private static final float WING_FOLD_YAW = 1.45F;
     private static final float WINGTIP_FOLD_YAW = 2.99F;
@@ -40,7 +37,7 @@ public class BluewingModel<T extends BluewingEntity> extends HierarchicalModel<T
     private float frozenAmount;
 
     public BluewingModel(ModelPart root) {
-        super();
+        super(root);
         this.root = root.getChild("root");
         this.body = this.root.getChild("body");
         this.tail = this.body.getChild("tail");
@@ -51,6 +48,13 @@ public class BluewingModel<T extends BluewingEntity> extends HierarchicalModel<T
         this.right_leg = this.body.getChild("right_leg");
         this.left_wing = this.body.getChild("left_wing");
         this.left_wingtip = this.left_wing.getChild("left_wingtip");
+    }
+
+    private void prepare(BluewingRenderState state) {
+        this.flyAmount = state.flyAmount;
+        this.sleepAmount = state.sleepAmount;
+        this.beatAmount = state.beatAmount;
+        this.frozenAmount = state.frozenAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -83,16 +87,14 @@ public class BluewingModel<T extends BluewingEntity> extends HierarchicalModel<T
     }
 
     @Override
-    public void prepareMobModel(T entity, float limbSwing, float limbSwingAmount, float partialTick) {
-        this.flyAmount = entity.getFlyAmount(partialTick);
-        this.sleepAmount = entity.getSleepAmount(partialTick);
-        this.beatAmount = entity.getBeatAmount(partialTick);
-        this.frozenAmount = entity.getFrozenAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(BluewingRenderState state) {
+        this.prepare(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
+        this.resetPose();
         float headPitchRad = Mth.clamp(headPitch * ((float) Math.PI / 180.0F), -0.6F, 0.6F);
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
         this.head.xRot = headPitchRad;
@@ -131,24 +133,6 @@ public class BluewingModel<T extends BluewingEntity> extends HierarchicalModel<T
             this.body.xScale = fluff;
             this.body.yScale = fluff;
         }
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public @NotNull ModelPart root() {
-        return this.root;
     }
 
 }

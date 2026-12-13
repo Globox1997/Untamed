@@ -2,7 +2,6 @@ package net.untamed.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -27,7 +26,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.ResetUniversalAngerTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Bee;
+import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -44,6 +43,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 
 public class BlackBearEntity extends Animal implements NeutralMob {
 
@@ -54,9 +58,9 @@ public class BlackBearEntity extends Animal implements NeutralMob {
     private static final int MAX_TOLERANCE_ENTRIES = 8;
 
     private int warningSoundTicks;
-    private int remainingPersistentAngerTime;
+    private long persistentAngerEndTime = NO_ANGER_END_TIME;
     @Nullable
-    private UUID persistentAngerTarget;
+    private EntityReference<LivingEntity> persistentAngerTarget;
     private int alarmTicks;
     private int hunger;
     private final Map<UUID, Integer> playerTolerance = new HashMap<>();
@@ -85,7 +89,7 @@ public class BlackBearEntity extends Animal implements NeutralMob {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        return EntityInit.BLACK_BEAR.create(serverLevel);
+        return EntityInit.BLACK_BEAR.create(serverLevel, EntitySpawnReason.BREEDING);
     }
 
     @Override
@@ -125,10 +129,10 @@ public class BlackBearEntity extends Animal implements NeutralMob {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 34.0D).add(Attributes.FOLLOW_RANGE, 20.0D).add(Attributes.MOVEMENT_SPEED, 0.25D).add(Attributes.ATTACK_DAMAGE, 7.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 34.0D).add(Attributes.FOLLOW_RANGE, 20.0D).add(Attributes.MOVEMENT_SPEED, 0.25D).add(Attributes.ATTACK_DAMAGE, 7.0D);
     }
 
-    public static boolean checkBlackBearEntitySpawnRules(EntityType<BlackBearEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkBlackBearEntitySpawnRules(EntityType<BlackBearEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_FOREST)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -156,7 +160,7 @@ public class BlackBearEntity extends Animal implements NeutralMob {
 
     public boolean isSnowingHere() {
         BlockPos pos = this.blockPosition();
-        return this.level().isRaining() && this.level().getBiome(pos).value().getPrecipitationAt(pos) == Biome.Precipitation.SNOW;
+        return this.level().isRaining() && this.level().getBiome(pos).value().getPrecipitationAt(pos, this.level().getSeaLevel()) == Biome.Precipitation.SNOW;
     }
 
     public double scoreDenSpot(BlockPos pos) {
@@ -179,8 +183,8 @@ public class BlackBearEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
@@ -193,8 +197,8 @@ public class BlackBearEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float f) {
-        boolean result = super.hurt(damageSource, f);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float f) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, f);
         if (result && !this.level().isClientSide() && !(damageSource.getEntity() instanceof Bee)) {
             this.alarm(200);
             this.clearBearPose(BearPose.RESTING);
@@ -218,7 +222,7 @@ public class BlackBearEntity extends Animal implements NeutralMob {
 
     public void provokeBy(Player player) {
         this.setTarget(player);
-        this.setPersistentAngerTarget(player.getUUID());
+        this.setPersistentAngerTarget(EntityReference.of(player));
         this.startPersistentAngerTimer();
         this.playerTolerance.remove(player.getUUID());
     }
@@ -295,39 +299,39 @@ public class BlackBearEntity extends Animal implements NeutralMob {
 
     @Override
     public void startPersistentAngerTimer() {
-        this.setRemainingPersistentAngerTime(PERSISTENT_ANGER_TIME.sample(this.random));
+        this.setTimeToRemainAngry(PERSISTENT_ANGER_TIME.sample(this.random));
     }
 
     @Override
-    public void setRemainingPersistentAngerTime(int i) {
-        this.remainingPersistentAngerTime = i;
+    public void setPersistentAngerEndTime(long endTime) {
+        this.persistentAngerEndTime = endTime;
     }
 
     @Override
-    public int getRemainingPersistentAngerTime() {
-        return this.remainingPersistentAngerTime;
+    public long getPersistentAngerEndTime() {
+        return this.persistentAngerEndTime;
     }
 
     @Override
-    public void setPersistentAngerTarget(@Nullable UUID uUID) {
-        this.persistentAngerTarget = uUID;
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {
+        this.persistentAngerTarget = target;
     }
 
     @Nullable
     @Override
-    public UUID getPersistentAngerTarget() {
+    public EntityReference<LivingEntity> getPersistentAngerTarget() {
         return this.persistentAngerTarget;
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
         this.readPersistentAngerSaveData(this.level(), compoundTag);
-        this.hunger = compoundTag.getInt("Hunger");
+        this.hunger = compoundTag.getIntOr("Hunger", 0);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         this.addPersistentAngerSaveData(compoundTag);
         compoundTag.putInt("Hunger", this.hunger);
@@ -378,7 +382,7 @@ public class BlackBearEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new AgeableMobGroupData(1.0F);
         }
@@ -425,7 +429,7 @@ public class BlackBearEntity extends Animal implements NeutralMob {
         protected void checkAndPerformAttack(LivingEntity livingEntity) {
             if (this.canPerformAttack(livingEntity)) {
                 this.resetAttackCooldown();
-                this.mob.doHurtTarget(livingEntity);
+                this.mob.doHurtTarget(getServerLevel(this.mob), livingEntity);
             } else if (this.mob.distanceToSqr(livingEntity) < (livingEntity.getBbWidth() + 3.0F) * (livingEntity.getBbWidth() + 3.0F)) {
                 if (this.isTimeToAttack()) {
                     this.resetAttackCooldown();

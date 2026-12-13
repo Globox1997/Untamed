@@ -1,13 +1,9 @@
 package net.untamed.entity;
 
-import com.mojang.serialization.Dynamic;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.protocol.game.DebugPackets;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -48,6 +44,10 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.entity.EntitySpawnReason;
 public class CapybaraEntity extends Animal {
 
     private boolean inWaterBody;
@@ -101,13 +101,8 @@ public class CapybaraEntity extends Animal {
     }
 
     @Override
-    protected Brain.@NotNull Provider<CapybaraEntity> brainProvider() {
-        return CapybaraAi.brainProvider();
-    }
-
-    @Override
-    protected @NotNull Brain<?> makeBrain(Dynamic<?> dynamic) {
-        return CapybaraAi.makeBrain(this.brainProvider().makeBrain(dynamic));
+    protected @NotNull Brain<CapybaraEntity> makeBrain(Brain.Packed packedBrain) {
+        return CapybaraAi.BRAIN_PROVIDER.makeBrain(this, packedBrain);
     }
 
     @Override
@@ -118,7 +113,7 @@ public class CapybaraEntity extends Animal {
 
     @Override
     @SuppressWarnings("resource")
-    protected void customServerAiStep() {
+    protected void customServerAiStep(ServerLevel aiLevel) {
         if (this.isFloating()) {
             this.inWaterBody = true;
         } else if (!this.isInWater() || this.onGround()) {
@@ -133,26 +128,20 @@ public class CapybaraEntity extends Animal {
             this.waterAnchor = this.blockPosition();
         }
         this.updateRiverbedState();
-        this.level().getProfiler().push("capybaraBrain");
+        Profiler.get().push("capybaraBrain");
         this.getBrain().tick((ServerLevel) this.level(), this);
         this.setResting(this.brain.hasMemoryValue(BrainInit.IDLE_REST));
-        this.level().getProfiler().pop();
-        this.level().getProfiler().push("capybaraActivityUpdate");
+        Profiler.get().pop();
+        Profiler.get().push("capybaraActivityUpdate");
         CapybaraAi.updateActivity(this);
-        this.level().getProfiler().pop();
-        super.customServerAiStep();
-    }
-
-    @Override
-    protected void sendDebugPackets() {
-        super.sendDebugPackets();
-        DebugPackets.sendEntityBrain(this);
+        Profiler.get().pop();
+        super.customServerAiStep(aiLevel);
     }
 
     @Override
     @SuppressWarnings("resource")
-    public boolean hurt(DamageSource damageSource, float amount) {
-        boolean hurt = super.hurt(damageSource, amount);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float amount) {
+        boolean hurt = super.hurtServer(hurtLevel, damageSource, amount);
         if (hurt && !this.level().isClientSide() && !this.isNoAi() && damageSource.getEntity() != null) {
             this.brain.setMemoryWithExpiry(MemoryModuleType.IS_PANICKING, true, 200L);
             this.raiseAlarm(damageSource.getEntity() instanceof LivingEntity attacker ? attacker : null);
@@ -255,7 +244,7 @@ public class CapybaraEntity extends Animal {
         if (this.waterExitHopCooldown > 0) {
             this.waterExitHopCooldown--;
         }
-        if (this.isControlledByLocalInstance() && this.isFloating()) {
+        if (this.isLocalInstanceAuthoritative() && this.isFloating()) {
             this.moveRelative(this.getSpeed(), vec3);
             this.move(MoverType.SELF, this.getDeltaMovement());
             this.setDeltaMovement(this.getDeltaMovement().scale(WATER_DRAG));
@@ -394,7 +383,7 @@ public class CapybaraEntity extends Animal {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        return EntityInit.CAPYBARA.create(serverLevel);
+        return EntityInit.CAPYBARA.create(serverLevel, EntitySpawnReason.BREEDING);
     }
 
     @Override
@@ -411,10 +400,10 @@ public class CapybaraEntity extends Animal {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 14.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.24D).add(Attributes.STEP_HEIGHT, 1.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 14.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.24D).add(Attributes.STEP_HEIGHT, 1.0D);
     }
 
-    public static boolean checkCapybaraEntitySpawnRules(EntityType<CapybaraEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkCapybaraEntitySpawnRules(EntityType<CapybaraEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_RIVER) && !holder.is(ConventionalBiomeTags.IS_SWAMP) ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
                 : isBrightEnoughToSpawn(levelAccessor, blockPos) && levelAccessor.getBlockState(blockPos.below()).is(TagInit.CAPYBARAS_SPAWNABLE_ON);
@@ -441,7 +430,7 @@ public class CapybaraEntity extends Animal {
     }
 
     @Override
-    public @NotNull SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public @NotNull SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new AgeableMob.AgeableMobGroupData(BABY_SPAWN_CHANCE);
         }
@@ -455,17 +444,17 @@ public class CapybaraEntity extends Animal {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         if (this.waterAnchor != null) {
-            compoundTag.put("WaterAnchor", NbtUtils.writeBlockPos(this.waterAnchor));
+            compoundTag.store("WaterAnchor", BlockPos.CODEC, this.waterAnchor);
         }
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.waterAnchor = NbtUtils.readBlockPos(compoundTag, "WaterAnchor").orElse(null);
+        this.waterAnchor = compoundTag.read("WaterAnchor", BlockPos.CODEC).orElse(null);
     }
 
     @SuppressWarnings("resource")

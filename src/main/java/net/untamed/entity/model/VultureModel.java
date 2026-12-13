@@ -1,19 +1,17 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 import net.untamed.entity.VultureEntity;
-import org.jetbrains.annotations.NotNull;
+import net.untamed.entity.render.state.VultureRenderState;
 
 @Environment(EnvType.CLIENT)
-public class VultureModel<T extends VultureEntity> extends HierarchicalModel<T> {
+public class VultureModel extends EntityModel<VultureRenderState> {
 
     private static final float WALK_CYCLE_FREQ = 0.6662F;
     private static final float WALK_CYCLE_AMP = 1.4F;
@@ -30,7 +28,7 @@ public class VultureModel<T extends VultureEntity> extends HierarchicalModel<T> 
     private final ModelPart rightFoot;
 
     public VultureModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.leftWing = this.root.getChild("leftWing");
         this.rightWing = this.root.getChild("rightWing");
@@ -97,22 +95,27 @@ public class VultureModel<T extends VultureEntity> extends HierarchicalModel<T> 
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(VultureRenderState state) {
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
+        this.resetPose();
         float headPitchRad = Mth.clamp(headPitch * ((float) Math.PI / 180.0F), -0.6F, 0.6F);
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-        int state = entity.getFlightState();
+        int flight = state.flightState;
 
-        if (entity.isPerched()) this.posePerched(ageInTicks);
-        else if (state == VultureEntity.FLIGHT_GROUND) {
-            int action = entity.getAction();
+        if (state.perched) this.posePerched(ageInTicks);
+        else if (flight == VultureEntity.FLIGHT_GROUND) {
+            int action = state.action;
             if (action == VultureEntity.ACTION_SQUABBLING) this.poseSquabble(ageInTicks);
             else if (action == VultureEntity.ACTION_FEEDING) this.poseFeeding(ageInTicks);
             else this.poseGround(limbSwing, limbSwingAmount, headPitchRad);
         } else {
-            if (entity.isFlapping()) this.poseFlap(ageInTicks, headPitchRad, state == VultureEntity.FLIGHT_TAKEOFF ? 1.1F : 0.8F, 0.55F);
+            if (state.flapping) this.poseFlap(ageInTicks, headPitchRad, flight == VultureEntity.FLIGHT_TAKEOFF ? 1.1F : 0.8F, 0.55F);
             else this.poseGlide(ageInTicks, headPitchRad);
-            this.root.zRot = entity.getBank(ageInTicks - entity.tickCount);
+            this.root.zRot = state.bank;
         }
     }
 
@@ -171,24 +174,6 @@ public class VultureModel<T extends VultureEntity> extends HierarchicalModel<T> 
         this.head.xRot = 0.5F + Mth.cos(ageInTicks * 0.03F) * 0.02F;
         this.leftFoot.xRot = -0.7854F;
         this.rightFoot.xRot = -0.7854F;
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public @NotNull ModelPart root() {
-        return this.root;
     }
 
 }

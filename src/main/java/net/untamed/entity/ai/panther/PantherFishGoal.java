@@ -36,7 +36,7 @@ public class PantherFishGoal extends Goal {
         }
         this.fish = null;
         for (LivingEntity candidate : this.panther.level().getEntitiesOfClass(LivingEntity.class, this.panther.getBoundingBox().inflate(SEARCH_RANGE, 6.0D, SEARCH_RANGE),
-                entity -> entity.isAlive() && entity.isInWater() && entity.getType().is(TagInit.BLACK_PANTHER_FISH))) {
+                entity -> entity.isAlive() && entity.isInWater() && entity.is(TagInit.BLACK_PANTHER_FISH))) {
             if (this.fish == null || this.panther.distanceToSqr(candidate) < this.panther.distanceToSqr(this.fish)) {
                 this.fish = candidate;
             }
@@ -84,7 +84,7 @@ public class PantherFishGoal extends Goal {
         this.panther.setPantherPose(BlackPantherEntity.PantherPose.FISHING);
         if (this.swipeCooldown <= 0) {
             this.swipeCooldown = SWIPE_COOLDOWN;
-            this.panther.doHurtTarget(this.fish);
+            this.panther.doHurtTarget(getServerLevel(this.panther), this.fish);
         }
     }
 

@@ -42,7 +42,7 @@ public class PounceHuntGoal extends Goal {
         }
         this.prey = null;
         for (LivingEntity candidate : this.bluewing.level().getEntitiesOfClass(LivingEntity.class, this.bluewing.getBoundingBox().inflate(SEARCH_HORIZONTAL, SEARCH_VERTICAL, SEARCH_HORIZONTAL),
-                entity -> entity.isAlive() && entity.getType().is(TagInit.BLUEWING_PREY) && !entity.isInWater() && entity.getY() <= this.bluewing.getY() + 1.0D)) {
+                entity -> entity.isAlive() && entity.is(TagInit.BLUEWING_PREY) && !entity.isInWater() && entity.getY() <= this.bluewing.getY() + 1.0D)) {
             if (this.prey == null || this.bluewing.distanceToSqr(candidate) < this.bluewing.distanceToSqr(this.prey)) {
                 this.prey = candidate;
             }
@@ -97,7 +97,7 @@ public class PounceHuntGoal extends Goal {
         if (this.attackCooldown > 0) {
             this.attackCooldown--;
         } else if (this.bluewing.isWithinMeleeAttackRange(this.prey)) {
-            this.bluewing.doHurtTarget(this.prey);
+            this.bluewing.doHurtTarget(getServerLevel(this.bluewing), this.prey);
             this.attackCooldown = ATTACK_COOLDOWN;
             if (!this.prey.isAlive()) {
                 this.prey = null;

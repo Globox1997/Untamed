@@ -1,12 +1,8 @@
 package net.untamed.entity;
 
 import com.mojang.datafixers.util.Unit;
-import com.mojang.serialization.Dynamic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.protocol.game.DebugPackets;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -26,7 +22,6 @@ import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -52,7 +47,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public class VultureEntity extends Animal implements FlyingAnimal {
+import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.entity.EntitySpawnReason;
+public class VultureEntity extends Animal {
 
     public static final int FLIGHT_GROUND = 0;
     public static final int FLIGHT_GLIDE = 1;
@@ -199,20 +198,15 @@ public class VultureEntity extends Animal implements FlyingAnimal {
     public VultureEntity(EntityType<? extends Animal> entityType, Level level) {
         super(entityType, level);
         this.moveControl = new VultureMoveControl(this);
-        this.setPathfindingMalus(PathType.DANGER_FIRE, -1.0F);
-        this.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE, -1.0F);
         this.setPathfindingMalus(PathType.WATER, -1.0F);
         this.setPathfindingMalus(PathType.WATER_BORDER, 16.0F);
     }
 
     @Override
-    protected Brain.@NotNull Provider<VultureEntity> brainProvider() {
-        return VultureAi.brainProvider();
-    }
-
-    @Override
-    protected @NotNull Brain<?> makeBrain(Dynamic<?> dynamic) {
-        return VultureAi.makeBrain(this.brainProvider().makeBrain(dynamic));
+    protected @NotNull Brain<VultureEntity> makeBrain(Brain.Packed packedBrain) {
+        return VultureAi.BRAIN_PROVIDER.makeBrain(this, packedBrain);
     }
 
     @Override
@@ -222,30 +216,24 @@ public class VultureEntity extends Animal implements FlyingAnimal {
     }
 
     @Override
-    protected void sendDebugPackets() {
-        super.sendDebugPackets();
-        DebugPackets.sendEntityBrain(this);
-    }
-
-    @Override
     @SuppressWarnings("resource")
-    protected void customServerAiStep() {
+    protected void customServerAiStep(ServerLevel aiLevel) {
         if (this.isActiveTime()) this.brain.setMemory(BrainInit.IS_DAYTIME, Unit.INSTANCE);
         else this.brain.eraseMemory(BrainInit.IS_DAYTIME);
         if (this.homePos == null || this.homePos.distSqr(this.blockPosition()) > HOME_ADOPT_DISTANCE * HOME_ADOPT_DISTANCE) {
             this.homePos = this.blockPosition();
         }
-        if (this.isBaby()) this.restrictTo(this.homePos, BABY_HOME_RADIUS);
-        else if (this.hasRestriction()) this.clearRestriction();
+        if (this.isBaby()) this.setHomeTo(this.homePos, BABY_HOME_RADIUS);
+        else if (this.hasHome()) this.clearHome();
         this.tickFlightAutopilot();
         this.updateNavigationMode();
-        this.level().getProfiler().push("vultureBrain");
+        Profiler.get().push("vultureBrain");
         this.getBrain().tick((ServerLevel) this.level(), this);
-        this.level().getProfiler().pop();
-        this.level().getProfiler().push("vultureActivityUpdate");
+        Profiler.get().pop();
+        Profiler.get().push("vultureActivityUpdate");
         VultureAi.updateActivity(this);
-        this.level().getProfiler().pop();
-        super.customServerAiStep();
+        Profiler.get().pop();
+        super.customServerAiStep(aiLevel);
     }
 
     @Override
@@ -275,7 +263,7 @@ public class VultureEntity extends Animal implements FlyingAnimal {
 
     @SuppressWarnings("resource")
     public boolean isActiveTime() {
-        long dayTime = this.level().getDayTime() % 24000L;
+        long dayTime = this.level().getOverworldClockTime() % 24000L;
         return dayTime >= ACTIVE_START_TICK && dayTime < ACTIVE_END_TICK;
     }
 
@@ -345,7 +333,7 @@ public class VultureEntity extends Animal implements FlyingAnimal {
             double range = player.isDiscrete() ? SNEAKING_THREAT_RANGE : PLAYER_THREAT_RANGE;
             return this.distanceToSqr(player) < range * range;
         }
-        return entity.getType().is(TagInit.VULTURE_RIVALS) && this.distanceToSqr(entity) < RIVAL_THREAT_RANGE * RIVAL_THREAT_RANGE;
+        return entity.is(TagInit.VULTURE_RIVALS) && this.distanceToSqr(entity) < RIVAL_THREAT_RANGE * RIVAL_THREAT_RANGE;
     }
 
     public boolean takeOffAwayFrom(Vec3 threat) {
@@ -775,7 +763,7 @@ public class VultureEntity extends Animal implements FlyingAnimal {
         if (this.landingPurpose == LandingPurpose.CARCASS) {
             if (this.tickCount % RIVAL_CHECK_INTERVAL == 0) {
                 this.rivalAtTarget = !level.getEntitiesOfClass(LivingEntity.class, new AABB(this.landingTarget).inflate(RIVAL_RANGE),
-                        entity -> entity.isAlive() && entity.getType().is(TagInit.VULTURE_RIVALS)).isEmpty();
+                        entity -> entity.isAlive() && entity.is(TagInit.VULTURE_RIVALS)).isEmpty();
             }
             hold = this.rivalAtTarget || level.getGameTime() < this.scaredUntil;
         }
@@ -809,22 +797,26 @@ public class VultureEntity extends Animal implements FlyingAnimal {
 
     @Override
     public void travel(Vec3 vec3) {
-        if (this.isControlledByLocalInstance() && this.getFlightState() != FLIGHT_GROUND) {
+        if (this.isLocalInstanceAuthoritative() && this.getFlightState() != FLIGHT_GROUND) {
             this.move(MoverType.SELF, this.getDeltaMovement());
             this.setDeltaMovement(this.getDeltaMovement().scale(AIR_DRAG));
-        } else if (this.isControlledByLocalInstance() && this.isInWater()) {
+        } else if (this.isLocalInstanceAuthoritative() && this.isInWater()) {
             this.move(MoverType.SELF, this.getDeltaMovement());
             this.setDeltaMovement(this.getDeltaMovement().scale(WATER_DRAG));
         } else super.travel(vec3);
     }
 
     @Override
-    public boolean causeFallDamage(float distance, float multiplier, @NotNull DamageSource source) { return false; }
+    public boolean causeFallDamage(double distance, float multiplier, @NotNull DamageSource source) { return false; }
 
     @Override
     protected void checkFallDamage(double y, boolean onGround, @NotNull BlockState state, @NotNull BlockPos pos) {}
 
     @Override
+    protected boolean omnidirectionalAirMover() {
+        return true;
+    }
+
     public boolean isFlying() { return this.getFlightState() != FLIGHT_GROUND; }
 
     @Override
@@ -832,14 +824,14 @@ public class VultureEntity extends Animal implements FlyingAnimal {
         FlyingPathNavigation navigation = new FlyingPathNavigation(this, level);
         navigation.setCanOpenDoors(false);
         navigation.setCanFloat(true);
-        navigation.setCanPassDoors(true);
+        navigation.getNodeEvaluator().setCanPassDoors(true);
         return navigation;
     }
 
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        VultureEntity baby = EntityInit.VULTURE.create(serverLevel);
+        VultureEntity baby = EntityInit.VULTURE.create(serverLevel, EntitySpawnReason.BREEDING);
         if (baby != null) {
             baby.homePos = this.homePos;
         }
@@ -856,11 +848,11 @@ public class VultureEntity extends Animal implements FlyingAnimal {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 16.0).add(Attributes.FOLLOW_RANGE, 20.0)
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 16.0).add(Attributes.FOLLOW_RANGE, 20.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.22).add(Attributes.STEP_HEIGHT, 1.0);
     }
 
-    public static boolean checkVultureEntitySpawnRules(EntityType<VultureEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkVultureEntitySpawnRules(EntityType<VultureEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_SAVANNA) && !holder.is(BiomeTags.IS_BADLANDS)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -880,22 +872,22 @@ public class VultureEntity extends Animal implements FlyingAnimal {
     protected SoundEvent getDeathSound() { return SoundInit.VULTURE_DEATH_EVENT; }
 
     @Override
-    public @NotNull SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public @NotNull SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         this.homePos = this.blockPosition();
         return super.finalizeSpawn(serverLevelAccessor, difficultyInstance, mobSpawnType, spawnGroupData);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         if (this.homePos != null) {
-            compoundTag.put("HomePos", NbtUtils.writeBlockPos(this.homePos));
+            compoundTag.store("HomePos", BlockPos.CODEC, this.homePos);
         }
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.homePos = NbtUtils.readBlockPos(compoundTag, "HomePos").orElse(null);
+        this.homePos = compoundTag.read("HomePos", BlockPos.CODEC).orElse(null);
     }
 }

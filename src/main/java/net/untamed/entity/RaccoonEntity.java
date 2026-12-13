@@ -5,8 +5,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -43,6 +41,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStackTemplate;
 
 public class RaccoonEntity extends Animal {
 
@@ -118,10 +121,10 @@ public class RaccoonEntity extends Animal {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.25D).add(Attributes.ATTACK_DAMAGE, 2.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.25D).add(Attributes.ATTACK_DAMAGE, 2.0D);
     }
 
-    public static boolean checkRaccoonEntitySpawnRules(EntityType<RaccoonEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkRaccoonEntitySpawnRules(EntityType<RaccoonEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_FOREST) ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
                 : isBrightEnoughToSpawn(levelAccessor, blockPos) && levelAccessor.getBlockState(blockPos.below()).is(TagInit.RACCOONS_SPAWNABLE_ON);
@@ -130,7 +133,7 @@ public class RaccoonEntity extends Animal {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        RaccoonEntity kit = EntityInit.RACCOON.create(serverLevel);
+        RaccoonEntity kit = EntityInit.RACCOON.create(serverLevel, EntitySpawnReason.BREEDING);
         if (kit != null) {
             kit.motherUUID = this.getUUID();
             kit.denPos = this.denPos;
@@ -145,14 +148,14 @@ public class RaccoonEntity extends Animal {
         for (int i = 0; i < extraKits; i++) {
             if (this.getBreedOffspring(serverLevel, partner) instanceof RaccoonEntity kit) {
                 kit.setBaby(true);
-                kit.moveTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
+                kit.snapTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
                 serverLevel.addFreshEntityWithPassengers(kit);
             }
         }
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new RaccoonGroupData();
         }
@@ -197,8 +200,8 @@ public class RaccoonEntity extends Animal {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
@@ -275,7 +278,7 @@ public class RaccoonEntity extends Animal {
     }
 
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 1000L && time <= 12500L;
     }
 
@@ -288,8 +291,8 @@ public class RaccoonEntity extends Animal {
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float amount) {
-        boolean result = super.hurt(damageSource, amount);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float amount) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, amount);
         if (result && !this.level().isClientSide()) {
             this.alarm(200);
             this.clearRaccoonPose(RaccoonPose.RESTING);
@@ -304,7 +307,7 @@ public class RaccoonEntity extends Animal {
     public void onFed(float healAmount) {
         this.heal(healAmount);
         this.lastAteTime = this.level().getGameTime();
-        this.playSound(SoundEvents.GENERIC_EAT, 0.6F, 1.1F + this.random.nextFloat() * 0.2F);
+        this.playSound(SoundEvents.GENERIC_EAT.value(), 0.6F, 1.1F + this.random.nextFloat() * 0.2F);
     }
 
     public boolean isHoldingFood() {
@@ -317,7 +320,7 @@ public class RaccoonEntity extends Animal {
             return;
         }
         if (this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, held), this.getX(), this.getY() + 0.4D, this.getZ(), 6, 0.15D, 0.1D, 0.15D, 0.05D);
+            serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(held)), this.getX(), this.getY() + 0.4D, this.getZ(), 6, 0.15D, 0.1D, 0.15D, 0.05D);
         }
         this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         this.onFed(2.0F);
@@ -334,12 +337,12 @@ public class RaccoonEntity extends Animal {
     }
 
     @Override
-    public boolean wantsToPickUp(ItemStack itemStack) {
+    public boolean wantsToPickUp(ServerLevel pickupLevel, ItemStack itemStack) {
         return this.canHoldItem(itemStack);
     }
 
     @Override
-    protected void pickUpItem(ItemEntity itemEntity) {
+    protected void pickUpItem(ServerLevel pickupLevel, ItemEntity itemEntity) {
         ItemStack stack = itemEntity.getItem();
         if (!this.canHoldItem(stack)) {
             return;
@@ -420,20 +423,20 @@ public class RaccoonEntity extends Animal {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.motherUUID = compoundTag.hasUUID("Mother") ? compoundTag.getUUID("Mother") : null;
-        this.denPos = NbtUtils.readBlockPos(compoundTag, "Den").orElse(null);
+        this.motherUUID = compoundTag.read("Mother", UUIDUtil.CODEC).orElse(null);
+        this.denPos = compoundTag.read("Den", BlockPos.CODEC).orElse(null);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         if (this.motherUUID != null) {
-            compoundTag.putUUID("Mother", this.motherUUID);
+            compoundTag.store("Mother", UUIDUtil.CODEC, this.motherUUID);
         }
         if (this.denPos != null) {
-            compoundTag.put("Den", NbtUtils.writeBlockPos(this.denPos));
+            compoundTag.store("Den", BlockPos.CODEC, this.denPos);
         }
     }
 

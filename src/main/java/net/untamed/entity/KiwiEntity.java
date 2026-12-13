@@ -3,8 +3,6 @@ package net.untamed.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -34,6 +32,9 @@ import net.untamed.init.EntityInit;
 import net.untamed.init.SoundInit;
 import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 public class KiwiEntity extends Animal {
 
@@ -67,7 +68,7 @@ public class KiwiEntity extends Animal {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        KiwiEntity chick = EntityInit.KIWI.create(serverLevel);
+        KiwiEntity chick = EntityInit.KIWI.create(serverLevel, EntitySpawnReason.BREEDING);
         if (chick != null) {
             chick.setBurrowPos(this.burrowPos != null ? this.burrowPos : this.blockPosition());
         }
@@ -103,10 +104,10 @@ public class KiwiEntity extends Animal {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 4.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.25D).add(Attributes.ATTACK_DAMAGE, 1.5D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 4.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.25D).add(Attributes.ATTACK_DAMAGE, 1.5D);
     }
 
-    public static boolean checkKiwiEntitySpawnRules(EntityType<KiwiEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkKiwiEntitySpawnRules(EntityType<KiwiEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_TAIGA) ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
                 : isBrightEnoughToSpawn(levelAccessor, blockPos) && levelAccessor.getBlockState(blockPos.below()).is(TagInit.KIWIS_SPAWNABLE_ON);
@@ -120,7 +121,7 @@ public class KiwiEntity extends Animal {
     }
 
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 23500L || time < 12500L;
     }
 
@@ -164,16 +165,16 @@ public class KiwiEntity extends Animal {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float f) {
-        boolean result = super.hurt(damageSource, f);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float f) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, f);
         if (result && !this.level().isClientSide()) {
             this.alarm(200);
             this.clearKiwiPose(KiwiPose.SLEEPING);
@@ -236,16 +237,16 @@ public class KiwiEntity extends Animal {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.burrowPos = NbtUtils.readBlockPos(compoundTag, "Burrow").orElse(null);
+        this.burrowPos = compoundTag.read("Burrow", BlockPos.CODEC).orElse(null);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         if (this.burrowPos != null) {
-            compoundTag.put("Burrow", NbtUtils.writeBlockPos(this.burrowPos));
+            compoundTag.store("Burrow", BlockPos.CODEC, this.burrowPos);
         }
     }
 
@@ -286,7 +287,7 @@ public class KiwiEntity extends Animal {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new AgeableMobGroupData(1.0F);
         }

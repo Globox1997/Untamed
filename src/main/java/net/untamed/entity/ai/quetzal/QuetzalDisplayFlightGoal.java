@@ -46,7 +46,7 @@ public class QuetzalDisplayFlightGoal extends Goal {
                 || !this.quetzal.level().canSeeSky(this.quetzal.blockPosition().above())) {
             return false;
         }
-        boolean morning = this.quetzal.level().getDayTime() % 24000L < MORNING_END;
+        boolean morning = this.quetzal.level().getOverworldClockTime() % 24000L < MORNING_END;
         int chance = this.quetzal.isInLove() ? LOVE_CHANCE : morning ? MORNING_CHANCE : 0;
         return chance > 0 && this.quetzal.getRandom().nextInt(reducedTickDelay(chance)) == 0;
     }

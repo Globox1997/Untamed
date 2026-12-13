@@ -3,42 +3,34 @@ package net.untamed.entity.render.feature;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.Util;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.untamed.UntamedMain;
-
-import java.util.function.Function;
-import java.util.function.Predicate;
+import net.untamed.entity.render.state.UntamedRenderState;
 
 @Environment(EnvType.CLIENT)
-public class SleepingEyesFeatureRenderer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
+public class SleepingEyesFeatureRenderer<S extends UntamedRenderState, M extends EntityModel<S>> extends RenderLayer<S, M> {
 
-    private static final Function<EntityType<?>, ResourceLocation> TEXTURES = Util.memoize(
-            type -> UntamedMain.identifierOf("textures/entity/" + BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath() + "_sleeping_eyes.png"));
+    private final Identifier texture;
 
-    private final Predicate<T> eyesClosed;
-
-    public SleepingEyesFeatureRenderer(RenderLayerParent<T, M> renderLayerParent, Predicate<T> eyesClosed) {
+    public SleepingEyesFeatureRenderer(RenderLayerParent<S, M> renderLayerParent, EntityType<?> entityType) {
         super(renderLayerParent);
-        this.eyesClosed = eyesClosed;
+        this.texture = UntamedMain.identifierOf("textures/entity/" + BuiltInRegistries.ENTITY_TYPE.getKey(entityType).getPath() + "_sleeping_eyes.png");
     }
 
     @Override
-    public void render(PoseStack poseStack, MultiBufferSource multiBufferSource, int light, T entity, float limbSwing, float limbSwingAmount,
-                       float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (entity.isInvisible() || !this.eyesClosed.test(entity)) {
+    public void submit(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int light, S state, float yRot, float xRot) {
+        if (state.isInvisible || !state.eyesClosed) {
             return;
         }
-        this.getParentModel().renderToBuffer(poseStack, multiBufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURES.apply(entity.getType()))),
-                light, LivingEntityRenderer.getOverlayCoords(entity, 0.0F), -1);
+        submitNodeCollector.order(1).submitModel(this.getParentModel(), state, poseStack, RenderTypes.entityCutout(this.texture), light,
+                LivingEntityRenderer.getOverlayCoords(state, 0.0F), -1, null, state.outlineColor);
     }
 }

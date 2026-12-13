@@ -27,7 +27,7 @@ public class CapybaraPredatorsSensor extends Sensor<CapybaraEntity> {
     protected void doTick(ServerLevel serverLevel, CapybaraEntity livingEntity) {
         Brain<?> brain = livingEntity.getBrain();
         Optional<LivingEntity> predator = brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES)
-                .flatMap(visible -> visible.findClosest(capybara -> capybara.getType().is(TagInit.CAPYBARA_PREDATORS)));
+                .flatMap(visible -> visible.findClosest(capybara -> capybara.is(TagInit.CAPYBARA_PREDATORS)));
         if (predator.isPresent()) {
             brain.setMemoryWithExpiry(BrainInit.NEAREST_VISIBLE_PREDATOR, predator.get(), PREDATOR_MEMORY_EXPIRY);
             brain.setMemoryWithExpiry(MemoryModuleType.IS_PANICKING, true, PANIC_MEMORY_EXPIRY);

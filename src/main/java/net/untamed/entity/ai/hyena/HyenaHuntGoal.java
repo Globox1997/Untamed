@@ -138,7 +138,7 @@ public class HyenaHuntGoal extends Goal {
         if (this.attackCooldown > 0) {
             this.attackCooldown--;
         } else if (this.hyena.isWithinMeleeAttackRange(prey) && this.hyena.getSensing().hasLineOfSight(prey)) {
-            this.hyena.doHurtTarget(prey);
+            this.hyena.doHurtTarget(getServerLevel(this.hyena), prey);
             this.attackCooldown = 15;
         }
         if (this.hyena.getStamina() <= 0 || distance > GIVE_UP_DISTANCE) {

@@ -52,7 +52,7 @@ public class ScavengeFoodGoal extends Goal {
     private ItemEntity findItem() {
         ItemEntity nearest = null;
         for (ItemEntity candidate : this.raccoon.level().getEntitiesOfClass(ItemEntity.class, this.raccoon.getBoundingBox().inflate(ITEM_RANGE, 4.0D, ITEM_RANGE),
-                entity -> entity.isAlive() && !entity.hasPickUpDelay() && this.raccoon.wantsToPickUp(entity.getItem()))) {
+                entity -> entity.isAlive() && !entity.hasPickUpDelay() && this.raccoon.wantsToPickUp(getServerLevel(this.raccoon), entity.getItem()))) {
             if (nearest == null || this.raccoon.distanceToSqr(candidate) < this.raccoon.distanceToSqr(nearest)) {
                 nearest = candidate;
             }

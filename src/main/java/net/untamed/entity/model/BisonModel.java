@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.BisonEntity;
+import net.untamed.entity.render.state.BisonRenderState;
 
 @Environment(EnvType.CLIENT)
-public class BisonModel<T extends BisonEntity> extends HierarchicalModel<T> {
+public class BisonModel extends EntityModel<BisonRenderState> {
 
     private final ModelPart root;
     private final ModelPart body;
@@ -30,7 +28,7 @@ public class BisonModel<T extends BisonEntity> extends HierarchicalModel<T> {
     private float chargeAmount;
 
     public BisonModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.body = this.root.getChild("body");
         this.head = this.body.getChild("head");
@@ -41,6 +39,13 @@ public class BisonModel<T extends BisonEntity> extends HierarchicalModel<T> {
         this.rightFrontLeg = this.root.getChild("rightFrontLeg");
         this.leftBackLeg = this.root.getChild("leftBackLeg");
         this.rightBackLeg = this.root.getChild("rightBackLeg");
+    }
+
+    private void prepare(BisonRenderState state) {
+        this.grazeAmount = state.grazeAmount;
+        this.restAmount = state.restAmount;
+        this.warnAmount = state.warnAmount;
+        this.chargeAmount = state.chargeAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -81,16 +86,14 @@ public class BisonModel<T extends BisonEntity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.grazeAmount = entity.getGrazeAmount(partialTick);
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.warnAmount = entity.getWarnAmount(partialTick);
-        this.chargeAmount = entity.getChargeAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(BisonRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.tail.yRot = Mth.cos(f * 0.6662F) * 0.3F * g;
@@ -137,24 +140,6 @@ public class BisonModel<T extends BisonEntity> extends HierarchicalModel<T> {
             this.leftBackLeg.yRot = Mth.lerp(this.restAmount, this.leftBackLeg.yRot, 0.45F);
             this.rightBackLeg.yRot = Mth.lerp(this.restAmount, this.rightBackLeg.yRot, -0.45F);
         }
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

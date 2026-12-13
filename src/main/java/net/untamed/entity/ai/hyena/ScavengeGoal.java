@@ -102,7 +102,7 @@ public class ScavengeGoal extends Goal {
         ItemStack stack = item.getItem();
         boolean bone = stack.is(Items.BONE);
         this.hyena.feed(bone ? BONE_FOOD : MEAT_FOOD);
-        this.hyena.playSound(bone ? SoundEvents.BONE_BLOCK_BREAK : SoundEvents.GENERIC_EAT, 0.8F, this.hyena.getVoicePitch());
+        this.hyena.playSound(bone ? SoundEvents.BONE_BLOCK_BREAK : SoundEvents.GENERIC_EAT.value(), 0.8F, this.hyena.getVoicePitch());
         stack.shrink(1);
         if (stack.isEmpty()) {
             item.discard();

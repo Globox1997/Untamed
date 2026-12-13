@@ -152,7 +152,7 @@ public class LionHuntGoal extends Goal {
         if (this.attackCooldown > 0) {
             this.attackCooldown--;
         } else if (this.lion.isWithinMeleeAttackRange(prey) && this.lion.getSensing().hasLineOfSight(prey)) {
-            this.lion.doHurtTarget(prey);
+            this.lion.doHurtTarget(getServerLevel(this.lion), prey);
             this.attackCooldown = 20;
         }
         if (this.lion.getStamina() <= 0 || (this.chargeTicks > GIVE_UP_AFTER_CHARGE_TICKS && this.lion.distanceTo(prey) > GIVE_UP_DISTANCE)) {

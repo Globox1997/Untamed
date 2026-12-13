@@ -12,9 +12,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -45,10 +46,10 @@ public class BlackPantherEntity extends AbstractBigCatEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 28.0D).add(Attributes.FOLLOW_RANGE, 20.0D).add(Attributes.MOVEMENT_SPEED, 0.28D).add(Attributes.ATTACK_DAMAGE, 6.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 28.0D).add(Attributes.FOLLOW_RANGE, 20.0D).add(Attributes.MOVEMENT_SPEED, 0.28D).add(Attributes.ATTACK_DAMAGE, 6.0D);
     }
 
-    public static boolean checkBlackPantherEntitySpawnRules(EntityType<BlackPantherEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkBlackPantherEntitySpawnRules(EntityType<BlackPantherEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_JUNGLE)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -57,7 +58,7 @@ public class BlackPantherEntity extends AbstractBigCatEntity {
 
     @Override
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 1000L && time <= 11500L;
     }
 
@@ -79,13 +80,13 @@ public class BlackPantherEntity extends AbstractBigCatEntity {
 
     @Override
     public boolean isPreyType(LivingEntity entity) {
-        return entity.getType().is(TagInit.BLACK_PANTHER_PREY) || entity.getType().is(TagInit.BLACK_PANTHER_FISH)
-                || (ConfigInit.CONFIG.panthersHuntLivestock && entity.getType().is(TagInit.BLACK_PANTHER_LIVESTOCK_PREY));
+        return entity.is(TagInit.BLACK_PANTHER_PREY) || entity.is(TagInit.BLACK_PANTHER_FISH)
+                || (ConfigInit.CONFIG.panthersHuntLivestock && entity.is(TagInit.BLACK_PANTHER_LIVESTOCK_PREY));
     }
 
     @Override
     protected int getPreyFeedValue(LivingEntity prey) {
-        return prey.getType().is(TagInit.BLACK_PANTHER_FISH) ? HUNGRY / 3 : HUNGRY;
+        return prey.is(TagInit.BLACK_PANTHER_FISH) ? HUNGRY / 3 : HUNGRY;
     }
 
     @Override

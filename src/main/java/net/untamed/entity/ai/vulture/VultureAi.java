@@ -22,6 +22,9 @@ import net.minecraft.world.entity.schedule.Activity;
 import net.untamed.entity.VultureEntity;
 import net.untamed.init.BrainInit;
 import net.untamed.init.EntityInit;
+import net.minecraft.world.entity.ai.ActivityData;
+import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import java.util.List;
 
 public class VultureAi {
 
@@ -48,30 +51,26 @@ public class VultureAi {
             MemoryModuleType.HURT_BY_ENTITY,
             BrainInit.IS_DAYTIME);
 
-    public static Brain.Provider<VultureEntity> brainProvider() {
-        return Brain.provider(MEMORY_TYPES, SENSOR_TYPES);
-    }
+    @SuppressWarnings("deprecation")
+    public static final Brain.Provider<VultureEntity> BRAIN_PROVIDER = Brain.provider(MEMORY_TYPES, SENSOR_TYPES, vulture -> getActivities());
 
-    public static Brain<?> makeBrain(Brain<VultureEntity> brain) {
-        brain.addActivity(Activity.CORE, 0, ImmutableList.of(
+    private static List<ActivityData<VultureEntity>> getActivities() {
+        ActivityData<VultureEntity> core = ActivityData.create(Activity.CORE, 0, ImmutableList.of(
                 new LookAtTargetSink(45, 90),
                 new MoveToTargetSink()));
-        brain.addActivity(Activity.IDLE, ImmutableList.of(
+        ActivityData<VultureEntity> idle = ActivityData.create(Activity.IDLE, ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super VultureEntity>>>of(
                 Pair.of(0, new VultureFlee()),
                 Pair.of(1, new AnimalMakeLove(EntityInit.VULTURE, SPEED_MULTIPLIER_WHEN_MAKING_LOVE, 2)),
                 Pair.of(2, new FeedAtCarcass()),
-                Pair.of(3, BabyFollowAdult.create(ADULT_FOLLOW_RANGE, livingEntity -> SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT)),
+                Pair.of(3, BabyFollowAdult.create(ADULT_FOLLOW_RANGE, SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT)),
                 Pair.of(4, new RunOne<>(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryStatus.VALUE_ABSENT), ImmutableList.of(
                         Pair.of(BehaviorBuilder.triggerIf(VultureEntity::canWander, RandomStroll.stroll(SPEED_MULTIPLIER_STROLL)), 2),
                         Pair.of(new DoNothing(60, 160), 3))))));
-        brain.addActivityWithConditions(BrainInit.NIGHT, ImmutableList.of(
+        ActivityData<VultureEntity> night = ActivityData.create(BrainInit.NIGHT, ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super VultureEntity>>>of(
                         Pair.of(0, new VultureFlee()),
                         Pair.of(1, new RoostAtNight())),
                 ImmutableSet.of(Pair.of(BrainInit.IS_DAYTIME, MemoryStatus.VALUE_ABSENT)));
-        brain.setCoreActivities(ImmutableSet.of(Activity.CORE));
-        brain.setDefaultActivity(Activity.IDLE);
-        brain.useDefaultActivity();
-        return brain;
+        return List.of(core, idle, night);
     }
 
     public static void updateActivity(VultureEntity vulture) {

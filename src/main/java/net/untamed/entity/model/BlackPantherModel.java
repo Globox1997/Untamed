@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.BlackPantherEntity;
+import net.untamed.entity.render.state.BlackPantherRenderState;
 
 @Environment(EnvType.CLIENT)
-public class BlackPantherModel<T extends BlackPantherEntity> extends HierarchicalModel<T> {
+public class BlackPantherModel extends EntityModel<BlackPantherRenderState> {
 
     private static final float[] TAIL_CURL = {-1.0F, 0.2F, 0.45F};
     private static final float[] REST_TAIL_PITCH = {-1.2F, 1.2F, 0.0F};
@@ -49,7 +47,7 @@ public class BlackPantherModel<T extends BlackPantherEntity> extends Hierarchica
     private float fishAmount;
 
     public BlackPantherModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.waist = this.root.getChild("waist");
         this.body = this.waist.getChild("body");
@@ -64,6 +62,15 @@ public class BlackPantherModel<T extends BlackPantherEntity> extends Hierarchica
         this.leftLegBack = this.waist.getChild("leftLegBack");
         this.rightLegBack = this.waist.getChild("rightLegBack");
         this.tailSegments = new ModelPart[]{this.tail, this.tail2, this.tailTip};
+    }
+
+    private void prepare(BlackPantherRenderState state) {
+        this.stalkAmount = state.stalkAmount;
+        this.pounceAmount = state.pounceAmount;
+        this.restAmount = state.restAmount;
+        this.restVariant = state.restVariant;
+        this.snarlAmount = state.snarlAmount;
+        this.fishAmount = state.fishAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -102,18 +109,14 @@ public class BlackPantherModel<T extends BlackPantherEntity> extends Hierarchica
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.stalkAmount = entity.getStalkAmount(partialTick);
-        this.pounceAmount = entity.getPounceAmount(partialTick);
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.restVariant = entity.getRestVariant();
-        this.snarlAmount = entity.getSnarlAmount(partialTick);
-        this.fishAmount = entity.getFishAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(BlackPantherRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.rightLegBack.xRot = Mth.cos(f * 0.6662F) * 1.4F * g;
@@ -219,24 +222,6 @@ public class BlackPantherModel<T extends BlackPantherEntity> extends Hierarchica
         }
         this.tailTip.yRot += Mth.sin(ageInTicks * 0.6F) * 0.4F * flickWindow * (1.0F - this.restAmount);
         this.tailTip.yRot += Mth.sin(ageInTicks * 0.9F) * 0.3F * this.stalkAmount;
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

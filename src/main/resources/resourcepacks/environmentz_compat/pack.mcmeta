@@ -1,8 +1,9 @@
 {
   "pack": {
-    "pack_format": 48,
     "description": {
       "translate": "pack.untamed.environmentz_compat.description"
-    }
+    },
+    "min_format": 121,
+    "max_format": 121
   }
 }

@@ -3,9 +3,7 @@
   "category": "food",
   "cookingtime": 600,
   "experience": 0.35,
-  "ingredient": {
-    "item": "untamed:raw_vulture"
-  },
+  "ingredient": "untamed:raw_vulture",
   "result": {
     "id": "untamed:cooked_vulture"
   }

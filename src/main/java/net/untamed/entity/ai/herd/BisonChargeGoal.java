@@ -112,9 +112,9 @@ public class BisonChargeGoal extends Goal {
         this.mob.getMoveControl().setWantedPosition(ahead.x, ahead.y, ahead.z, CHARGE_SPEED);
 
         if (this.mob.getBoundingBox().inflate(0.4D).intersects(this.target.getBoundingBox())) {
-            this.mob.doHurtTarget(this.target);
+            this.mob.doHurtTarget(getServerLevel(this.mob), this.target);
             this.target.push(this.direction.x * TOSS_HORIZONTAL, TOSS_VERTICAL, this.direction.z * TOSS_HORIZONTAL);
-            this.target.hurtMarked = true;
+            this.target.syncVelocity = true;
             this.finished = true;
         }
     }

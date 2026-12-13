@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.GazelleEntity;
+import net.untamed.entity.render.state.GazelleRenderState;
 
 @Environment(EnvType.CLIENT)
-public class GazelleModel<T extends GazelleEntity> extends HierarchicalModel<T> {
+public class GazelleModel extends EntityModel<GazelleRenderState> {
 
     private static final float NECK_GRAZE = 1.9F;
     private static final float HEAD_GRAZE = -0.3F;
@@ -44,7 +42,7 @@ public class GazelleModel<T extends GazelleEntity> extends HierarchicalModel<T> 
     private float fleeAmount;
 
     public GazelleModel(ModelPart root) {
-        super();
+        super(root);
         this.root = root.getChild("root");
         this.tail = this.root.getChild("tail");
         this.leftBackLeg = this.root.getChild("leftBackLeg");
@@ -56,6 +54,17 @@ public class GazelleModel<T extends GazelleEntity> extends HierarchicalModel<T> 
         this.leftEar = this.head.getChild("leftEar");
         this.horns = this.head.getChild("horns");
         this.rightEar = this.head.getChild("rightEar");
+    }
+
+    private void prepare(GazelleRenderState state) {
+        this.grazeAmount = state.grazeAmount;
+        this.restAmount = state.restAmount;
+        this.alertAmount = state.alertAmount;
+        this.restVariant = state.restVariant;
+        this.scanAmount = state.scanAmount;
+        this.stotAmount = state.stotAmount;
+        this.alarmAmount = state.alarmAmount;
+        this.fleeAmount = state.fleeAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -94,27 +103,21 @@ public class GazelleModel<T extends GazelleEntity> extends HierarchicalModel<T> 
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.grazeAmount = entity.getGrazeAmount(partialTick);
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.alertAmount = entity.getAlertAmount(partialTick);
-        this.restVariant = entity.getRestVariant();
-        this.scanAmount = entity.getScanAmount(partialTick);
-        this.stotAmount = entity.getStotAmount(partialTick);
-        this.alarmAmount = entity.getAlarmAmount(partialTick);
-        this.fleeAmount = entity.getFleeAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        this.horns.visible = !entity.isBaby();
+    public void setupAnim(GazelleRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
+        this.horns.visible = !state.isBaby;
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
 
         this.animateLegs(f, g);
         this.animateTail(f, g, h);
-        this.animateEars(entity, h);
+        this.animateEars(state, h);
 
         float graze = this.grazeAmount * (1.0F - this.scanAmount);
         if (graze > 0.0F) {
@@ -166,8 +169,8 @@ public class GazelleModel<T extends GazelleEntity> extends HierarchicalModel<T> 
         }
     }
 
-    private void animateEars(T entity, float h) {
-        float phase = entity.getId() * 0.7F;
+    private void animateEars(GazelleRenderState state, float h) {
+        float phase = state.entityId * 0.7F;
         float leftFlick = Mth.clamp(Mth.sin(h * 0.09F + phase) * 6.0F - 5.0F, 0.0F, 1.0F);
         float rightFlick = Mth.clamp(Mth.sin(h * 0.09F + phase + 2.0F) * 6.0F - 5.0F, 0.0F, 1.0F);
         this.leftEar.zRot += 0.4F * leftFlick * Mth.sin(h * 1.5F);
@@ -191,24 +194,6 @@ public class GazelleModel<T extends GazelleEntity> extends HierarchicalModel<T> 
         this.head.xRot = Mth.lerp(r, this.head.xRot, 0.2F);
         this.head.yRot = Mth.lerp(r, this.head.yRot, 0.0F);
         this.tail.xRot = Mth.lerp(r, this.tail.xRot, 0.2F);
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

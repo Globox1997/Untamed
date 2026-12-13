@@ -55,7 +55,7 @@ public class BirdThreatGoal extends Goal {
         }
         LivingEntity nearest = null;
         for (LivingEntity predator : this.bird.level().getEntitiesOfClass(LivingEntity.class, this.bird.getBoundingBox().inflate(PREDATOR_DETECT),
-                entity -> entity.isAlive() && entity.getType().is(TagInit.BIRD_PREDATORS))) {
+                entity -> entity.isAlive() && entity.is(TagInit.BIRD_PREDATORS))) {
             if (nearest == null || this.bird.distanceToSqr(predator) < this.bird.distanceToSqr(nearest)) {
                 nearest = predator;
             }

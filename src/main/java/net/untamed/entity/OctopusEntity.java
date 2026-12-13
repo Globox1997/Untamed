@@ -4,8 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -49,6 +47,10 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public class OctopusEntity extends Animal {
 
@@ -105,7 +107,7 @@ public class OctopusEntity extends Animal {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        OctopusEntity baby = EntityInit.OCTOPUS.create(serverLevel);
+        OctopusEntity baby = EntityInit.OCTOPUS.create(serverLevel, EntitySpawnReason.BREEDING);
         if (baby != null) {
             baby.setPersistenceRequired();
         }
@@ -130,7 +132,7 @@ public class OctopusEntity extends Animal {
         super.registerGoals();
         this.goalSelector.addGoal(1, new PanicGoal(this, 2.5));
         this.goalSelector.addGoal(2, new BreedGoal(this, 1.0));
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1, Ingredient.of(TagInit.OCTOPUS_FOOD), false));
+        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1, Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(TagInit.OCTOPUS_FOOD)), false));
         this.goalSelector.addGoal(3, new GoToWaterGoal(this, 1.2, 24));
         this.goalSelector.addGoal(4, new OctopusPounceGoal(this));
         this.goalSelector.addGoal(4, new CollectItemGoal(this));
@@ -144,10 +146,10 @@ public class OctopusEntity extends Animal {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.22D).add(Attributes.ATTACK_DAMAGE, 3.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.22D).add(Attributes.ATTACK_DAMAGE, 3.0D);
     }
 
-    public static boolean checkOctopusEntitySpawnRules(EntityType<OctopusEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkOctopusEntitySpawnRules(EntityType<OctopusEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return holder.is(BiomeTags.IS_OCEAN) && levelAccessor.getFluidState(blockPos).is(FluidTags.WATER)
                 && levelAccessor.getBlockState(blockPos.below()).is(TagInit.OCTOPUSES_SPAWNABLE_ON);
@@ -177,7 +179,7 @@ public class OctopusEntity extends Animal {
     }
 
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 1000L && time <= 11500L;
     }
 
@@ -190,11 +192,11 @@ public class OctopusEntity extends Animal {
     }
 
     @Override
-    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity) {
-        if (livingEntity.getType().is(TagInit.OCTOPUS_PREY)) {
+    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity, DamageSource killSource) {
+        if (livingEntity.is(TagInit.OCTOPUS_PREY)) {
             this.feed(HUNGRY);
         }
-        return super.killedEntity(serverLevel, livingEntity);
+        return super.killedEntity(serverLevel, livingEntity, killSource);
     }
 
     @Nullable
@@ -256,8 +258,8 @@ public class OctopusEntity extends Animal {
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float amount) {
-        boolean wasHurt = super.hurt(damageSource, amount);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float amount) {
+        boolean wasHurt = super.hurtServer(hurtLevel, damageSource, amount);
         if (wasHurt && this.isAlive() && !this.level().isClientSide()) {
             this.clearOctopusPose(OctopusPose.RESTING);
             if (this.isInWater() && this.inkCooldown <= 0) {
@@ -274,14 +276,14 @@ public class OctopusEntity extends Animal {
         this.inkCloudPos = this.position().add(0.0D, this.getBbHeight() * 0.5D, 0.0D);
         this.inkCloudTicks = INK_CLOUD_TICKS;
         this.playSound(SoundEvents.SQUID_SQUIRT, 1.0F, 0.9F);
-        this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1));
+        this.addEffect(new MobEffectInstance(MobEffects.SPEED, 60, 1));
 
         Entity attacker = damageSource.getEntity();
         Vec3 away = attacker != null ? this.position().subtract(attacker.position()) : this.getLookAngle().reverse();
         if (away.lengthSqr() > 1.0E-4D) {
             away = away.normalize();
             this.setDeltaMovement(away.x * JET_STRENGTH, Math.max(0.1D, away.y * JET_STRENGTH), away.z * JET_STRENGTH);
-            this.hasImpulse = true;
+            this.needsSync = true;
         }
         this.setTimedPose(OctopusPose.JETTING, 20);
         this.inkBlindNearby();
@@ -298,8 +300,8 @@ public class OctopusEntity extends Animal {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.hunger < MAX_HUNGER) {
             this.hunger++;
         }
@@ -424,7 +426,7 @@ public class OctopusEntity extends Animal {
     }
 
     protected void handleOutOfWaterSurvivalTime(int previousValue) {
-        if (this.isAlive() && !this.isInWaterOrBubble()) {
+        if (this.isAlive() && !this.isInWater()) {
             this.setAirSupply(previousValue - 1);
             if (this.getAirSupply() == -20) {
                 this.setAirSupply(0);
@@ -441,19 +443,19 @@ public class OctopusEntity extends Animal {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         compoundTag.putInt("Hunger", this.hunger);
         if (this.denPos != null) {
-            compoundTag.put("Den", NbtUtils.writeBlockPos(this.denPos));
+            compoundTag.store("Den", BlockPos.CODEC, this.denPos);
         }
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.hunger = compoundTag.getInt("Hunger");
-        this.denPos = NbtUtils.readBlockPos(compoundTag, "Den").orElse(null);
+        this.hunger = compoundTag.getIntOr("Hunger", 0);
+        this.denPos = compoundTag.read("Den", BlockPos.CODEC).orElse(null);
     }
 
     public static class GoToWaterGoal extends MoveToBlockGoal {
@@ -504,7 +506,7 @@ public class OctopusEntity extends Animal {
             if (horizontal.lengthSqr() < HOP_DISTANCE * HOP_DISTANCE && horizontal.lengthSqr() > 1.0E-4D) {
                 Vec3 direction = horizontal.normalize();
                 this.octopus.setDeltaMovement(direction.x * 0.35D, 0.42D, direction.z * 0.35D);
-                this.octopus.hasImpulse = true;
+                this.octopus.needsSync = true;
                 this.hopCooldown = HOP_COOLDOWN;
             }
         }
@@ -646,11 +648,11 @@ public class OctopusEntity extends Animal {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new AgeableMobGroupData(false);
         }
-        if (mobSpawnType == MobSpawnType.SPAWN_EGG || mobSpawnType == MobSpawnType.BUCKET) {
+        if (mobSpawnType == EntitySpawnReason.SPAWN_ITEM_USE || mobSpawnType == EntitySpawnReason.BUCKET) {
             this.setPersistenceRequired();
         }
         this.hunger = this.random.nextInt(HUNGRY);

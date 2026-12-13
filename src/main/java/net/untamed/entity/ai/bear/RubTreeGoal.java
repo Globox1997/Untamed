@@ -17,6 +17,7 @@ import net.untamed.entity.BlackBearEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import net.untamed.entity.ai.LandUtils;
 
 public class RubTreeGoal extends Goal {
 
@@ -50,7 +51,7 @@ public class RubTreeGoal extends Goal {
             return false;
         }
         BlockPos feet = this.bear.blockPosition();
-        this.trunk = BlockPos.findClosestMatch(feet, SEARCH_RANGE, 1, pos -> pos.getY() == feet.getY() && this.isTrunk(pos)).map(BlockPos::immutable).orElse(null);
+        this.trunk = LandUtils.findClosestMatch(feet, SEARCH_RANGE, 1, pos -> pos.getY() == feet.getY() && this.isTrunk(pos)).map(BlockPos::immutable).orElse(null);
         this.standPos = this.trunk != null ? this.findStandPos(this.trunk) : null;
         if (this.standPos == null) {
             this.nextAttemptTime = this.bear.level().getGameTime() + COOLDOWN / 4;

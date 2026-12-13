@@ -22,7 +22,7 @@ public final class WaterUtils {
     @Nullable
     public static BlockPos findNearestWater(ServerLevel level, Entity entity, int horizontalRange, int verticalRange, int minDepth) {
         BlockPos origin = entity.blockPosition();
-        return BlockPos.findClosestMatch(origin, horizontalRange, verticalRange,
+        return LandUtils.findClosestMatch(origin, horizontalRange, verticalRange,
                 pos -> pos.getY() <= origin.getY() && level.getFluidState(pos).is(FluidTags.WATER)
                         && getWaterColumnDepth(level, pos) >= minDepth && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
         ).orElse(null);

@@ -26,6 +26,9 @@ import net.untamed.init.TagInit;
 
 import java.util.Optional;
 import java.util.function.Predicate;
+import net.minecraft.world.entity.ai.ActivityData;
+import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import java.util.List;
 
 public class CapybaraAi {
 
@@ -65,7 +68,6 @@ public class CapybaraAi {
             MemoryModuleType.HURT_BY_ENTITY,
             MemoryModuleType.TEMPTING_PLAYER,
             MemoryModuleType.TEMPTATION_COOLDOWN_TICKS,
-            MemoryModuleType.IS_TEMPTED,
             MemoryModuleType.IS_PANICKING,
             MemoryModuleType.IS_IN_WATER,
             BrainInit.NEAREST_VISIBLE_PREDATOR,
@@ -73,43 +75,35 @@ public class CapybaraAi {
             BrainInit.IDLE_REST,
             BrainInit.LOOK_AT_PLAYER_COOLDOWN);
 
-    public static Brain.Provider<CapybaraEntity> brainProvider() {
-        return Brain.provider(MEMORY_TYPES, SENSOR_TYPES);
+    @SuppressWarnings("deprecation")
+    public static final Brain.Provider<CapybaraEntity> BRAIN_PROVIDER = Brain.provider(MEMORY_TYPES, SENSOR_TYPES, capybara -> getActivities());
+
+    private static List<ActivityData<CapybaraEntity>> getActivities() {
+        return List.of(initCoreActivity(), initPanicActivity(), initSwimActivity(), initIdleActivity());
     }
 
-    public static Brain<?> makeBrain(Brain<CapybaraEntity> brain) {
-        initCoreActivity(brain);
-        initPanicActivity(brain);
-        initSwimActivity(brain);
-        initIdleActivity(brain);
-        brain.setCoreActivities(ImmutableSet.of(Activity.CORE));
-        brain.setDefaultActivity(Activity.IDLE);
-        brain.useDefaultActivity();
-        return brain;
-    }
-
-    private static void initCoreActivity(Brain<CapybaraEntity> brain) {
-        brain.addActivity(Activity.CORE, 0, ImmutableList.of(
+    private static ActivityData<CapybaraEntity> initCoreActivity() {
+        return ActivityData.create(Activity.CORE, 0, ImmutableList.of(
                 new LookAtTargetSink(45, 90),
                 new MoveToTargetSink(),
                 new CountDownCooldownTicks(MemoryModuleType.TEMPTATION_COOLDOWN_TICKS)));
     }
 
-    private static void initPanicActivity(Brain<CapybaraEntity> brain) {
-        brain.addActivityAndRemoveMemoriesWhenStopped(Activity.PANIC,
+    private static ActivityData<CapybaraEntity> initPanicActivity() {
+        return ActivityData.create(Activity.PANIC,
                 ImmutableList.of(Pair.of(0, new FleeToWater(SPEED_MULTIPLIER_PANIC))),
                 ImmutableSet.of(Pair.of(MemoryModuleType.IS_PANICKING, MemoryStatus.VALUE_PRESENT)),
                 ImmutableSet.of(MemoryModuleType.IS_PANICKING));
     }
 
-    private static void initSwimActivity(Brain<CapybaraEntity> brain) {
-        brain.addActivityWithConditions(Activity.SWIM, ImmutableList.of(
+    private static ActivityData<CapybaraEntity> initSwimActivity() {
+        return ActivityData.create(Activity.SWIM, ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super CapybaraEntity>>>of(
                         Pair.of(0, BehaviorBuilder.triggerIf(e -> !e.isDiving(),
                                 SetPlayerLookTargetSometimes.create(6.0F, UniformInt.of(30, 60)))),
                         Pair.of(1, new FollowTemptation(livingEntity -> SPEED_MULTIPLIER_TEMPTED)),
                         Pair.of(2, new AnimalMakeLove(EntityInit.CAPYBARA, SPEED_MULTIPLIER_WHEN_MAKING_LOVE, 2)),
                         Pair.of(3, BehaviorBuilder.triggerIf(e -> !e.isDiving(), BabyFollowAdult.create(
-                                ADULT_FOLLOW_RANGE, livingEntity -> SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT))),
+                                ADULT_FOLLOW_RANGE, SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT))),
                         Pair.of(4, new OccasionalDive(SPEED_MULTIPLIER_SWIM)),
                         Pair.of(5, new SeekLand(SPEED_MULTIPLIER_STROLL)),
                         Pair.of(6, new RestIdle<>(REST_MIN_DURATION, REST_MAX_DURATION, REST_START_CHANCE,
@@ -131,15 +125,15 @@ public class CapybaraAi {
     }
 
 
-    private static void initIdleActivity(Brain<CapybaraEntity> brain) {
-        brain.addActivity(Activity.IDLE, ImmutableList.of(
+    private static ActivityData<CapybaraEntity> initIdleActivity() {
+        return ActivityData.create(Activity.IDLE, ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super CapybaraEntity>>>of(
                 Pair.of(0, SetPlayerLookTargetSometimes.create(6.0F, UniformInt.of(30, 60))),
                 Pair.of(1, new AnimalMakeLove(EntityInit.CAPYBARA, SPEED_MULTIPLIER_WHEN_MAKING_LOVE, 2)),
                 Pair.of(2, new RunOne<>(ImmutableList.of(
                         Pair.of(new FollowTemptation(
                                 livingEntity -> SPEED_MULTIPLIER_TEMPTED), 1),
                         Pair.of(BabyFollowAdult.create(ADULT_FOLLOW_RANGE,
-                                livingEntity -> SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT), 1)))),
+                                SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT), 1)))),
                 Pair.of(3, new HerdTogether(SPEED_MULTIPLIER_STROLL)),
                 Pair.of(4, new SeekWater(SPEED_MULTIPLIER_STROLL)),
                 Pair.of(5, new GrazeGrass()),

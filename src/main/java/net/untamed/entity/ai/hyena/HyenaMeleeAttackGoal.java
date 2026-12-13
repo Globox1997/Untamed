@@ -24,7 +24,7 @@ public class HyenaMeleeAttackGoal extends MeleeAttackGoal {
     protected void checkAndPerformAttack(LivingEntity livingEntity) {
         if (this.canPerformAttack(livingEntity)) {
             this.resetAttackCooldown();
-            this.mob.doHurtTarget(livingEntity);
+            this.mob.doHurtTarget(getServerLevel(this.mob), livingEntity);
         } else if (this.mob.distanceToSqr(livingEntity) < (livingEntity.getBbWidth() + 3.0F) * (livingEntity.getBbWidth() + 3.0F)) {
             if (this.isTimeToAttack()) {
                 this.resetAttackCooldown();

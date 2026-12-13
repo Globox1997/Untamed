@@ -9,7 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.untamed.entity.CapybaraEntity;
@@ -72,7 +72,7 @@ public class GrazeGrass extends Behavior<CapybaraEntity> {
     }
 
     private void bite(ServerLevel level, CapybaraEntity capybara) {
-        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+        if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return;
         }
         BlockPos feet = capybara.blockPosition();
@@ -85,7 +85,7 @@ public class GrazeGrass extends Behavior<CapybaraEntity> {
             if (top.getY() > cane.getY()) {
                 capybara.getLookControl().setLookAt(Vec3.atCenterOf(cane));
                 level.destroyBlock(top, false);
-                capybara.playSound(SoundEvents.GENERIC_EAT, 0.6F, 1.0F);
+                capybara.playSound(SoundEvents.GENERIC_EAT.value(), 0.6F, 1.0F);
             }
         } else if (level.getBlockState(feet).is(Blocks.SHORT_GRASS) && capybara.getRandom().nextInt(3) == 0) {
             level.destroyBlock(feet, false);

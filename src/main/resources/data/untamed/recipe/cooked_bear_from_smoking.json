@@ -3,9 +3,7 @@
   "category": "food",
   "cookingtime": 100,
   "experience": 0.35,
-  "ingredient": {
-    "item": "untamed:raw_bear"
-  },
+  "ingredient": "untamed:raw_bear",
   "result": {
     "id": "untamed:cooked_bear"
   }

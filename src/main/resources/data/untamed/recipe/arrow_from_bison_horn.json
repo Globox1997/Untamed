@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "H": {
-      "item": "untamed:bison_horn"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "F": {
-      "item": "minecraft:feather"
-    }
+    "H": "untamed:bison_horn",
+    "S": "minecraft:stick",
+    "F": "minecraft:feather"
   },
   "pattern": [
     "H",

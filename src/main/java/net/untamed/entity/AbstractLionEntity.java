@@ -1,8 +1,6 @@
 package net.untamed.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -19,7 +17,7 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.ResetUniversalAngerTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -34,6 +32,12 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 
 public abstract class AbstractLionEntity extends Animal implements NeutralMob {
 
@@ -55,9 +59,9 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
     private static final int ROAR_REQUEST_TIMEOUT = 100;
 
     private int warningSoundTicks;
-    private int remainingPersistentAngerTime;
+    private long persistentAngerEndTime = NO_ANGER_END_TIME;
     @Nullable
-    private UUID persistentAngerTarget;
+    private EntityReference<LivingEntity> persistentAngerTarget;
 
     @Nullable
     private UUID prideId;
@@ -170,7 +174,7 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob partner) {
-        AbstractLionEntity cub = this.random.nextBoolean() ? EntityInit.LION.create(serverLevel) : EntityInit.LIONESS.create(serverLevel);
+        AbstractLionEntity cub = this.random.nextBoolean() ? EntityInit.LION.create(serverLevel, EntitySpawnReason.BREEDING) : EntityInit.LIONESS.create(serverLevel, EntitySpawnReason.BREEDING);
         if (cub != null) {
             AbstractLionEntity mother = this.isMale() && partner instanceof AbstractLionEntity other ? other : this;
             cub.joinPride(mother.prideId != null ? mother.prideId : this.prideId, mother.homePos != null ? mother.homePos : this.homePos);
@@ -179,9 +183,9 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
-            boolean natural = mobSpawnType == MobSpawnType.NATURAL || mobSpawnType == MobSpawnType.CHUNK_GENERATION;
+            boolean natural = mobSpawnType == EntitySpawnReason.NATURAL || mobSpawnType == EntitySpawnReason.CHUNK_GENERATION;
             spawnGroupData = natural && !this.isMale() ? new PrideGroupData(UUID.randomUUID(), this.blockPosition()) : new AgeableMobGroupData(false);
         }
         if (spawnGroupData instanceof PrideGroupData prideData) {
@@ -196,12 +200,12 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
         return result;
     }
 
-    private void spawnPrideMembers(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, PrideGroupData prideData) {
+    private void spawnPrideMembers(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason spawnType, PrideGroupData prideData) {
         int males = this.random.nextFloat() < 0.3F ? 2 : 1;
         for (int i = 0; i < males; i++) {
-            LionEntity lion = EntityInit.LION.create(level.getLevel());
+            LionEntity lion = EntityInit.LION.create(level.getLevel(), spawnType);
             if (lion != null) {
-                lion.moveTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
+                lion.snapTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
                 lion.finalizeSpawn(level, difficulty, spawnType, prideData);
                 lion.setAge(0);
                 level.addFreshEntityWithPassengers(lion);
@@ -209,9 +213,9 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
         }
         int cubs = this.random.nextInt(3);
         for (int i = 0; i < cubs; i++) {
-            AbstractLionEntity cub = this.random.nextBoolean() ? EntityInit.LION.create(level.getLevel()) : EntityInit.LIONESS.create(level.getLevel());
+            AbstractLionEntity cub = this.random.nextBoolean() ? EntityInit.LION.create(level.getLevel(), spawnType) : EntityInit.LIONESS.create(level.getLevel(), spawnType);
             if (cub != null) {
-                cub.moveTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
+                cub.snapTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
                 cub.finalizeSpawn(level, difficulty, spawnType, prideData);
                 cub.setBaby(true);
                 level.addFreshEntityWithPassengers(cub);
@@ -257,8 +261,8 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
@@ -373,7 +377,7 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
     }
 
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 1000L && time <= 11500L;
     }
 
@@ -395,8 +399,8 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float f) {
-        boolean result = super.hurt(damageSource, f);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float f) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, f);
         if (result && !this.level().isClientSide()) {
             this.alarmPride(200, 24.0D);
             this.clearLionPose(LionPose.SLEEPING);
@@ -420,7 +424,7 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
 
     public void provokeBy(Player player) {
         this.setTarget(player);
-        this.setPersistentAngerTarget(player.getUUID());
+        this.setPersistentAngerTarget(EntityReference.of(player));
         this.startPersistentAngerTimer();
         this.playerTolerance.remove(player.getUUID());
     }
@@ -476,16 +480,16 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
         if (animal instanceof GazelleEntity gazelle && gazelle.isStotting()) {
             return false;
         }
-        return !animal.getType().is(TagInit.LION_LARGE_PREY) || hunters >= 3 || animal.isBaby();
+        return !animal.is(TagInit.LION_LARGE_PREY) || hunters >= 3 || animal.isBaby();
     }
 
     public static boolean isPreyType(LivingEntity entity) {
-        return entity.getType().is(TagInit.LION_PREY) || entity.getType().is(TagInit.LION_LARGE_PREY)
-                || (ConfigInit.CONFIG.lionsHuntLivestock && entity.getType().is(TagInit.LION_LIVESTOCK_PREY));
+        return entity.is(TagInit.LION_PREY) || entity.is(TagInit.LION_LARGE_PREY)
+                || (ConfigInit.CONFIG.lionsHuntLivestock && entity.is(TagInit.LION_LIVESTOCK_PREY));
     }
 
     @Override
-    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity) {
+    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity, DamageSource killSource) {
         if (isPreyType(livingEntity)) {
             this.feed(HUNGRY);
             for (AbstractLionEntity member : this.pride) {
@@ -494,7 +498,7 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
                 }
             }
         }
-        return super.killedEntity(serverLevel, livingEntity);
+        return super.killedEntity(serverLevel, livingEntity, killSource);
     }
 
     public void requestRoar(int delay) {
@@ -657,50 +661,50 @@ public abstract class AbstractLionEntity extends Animal implements NeutralMob {
 
     @Override
     public void startPersistentAngerTimer() {
-        this.setRemainingPersistentAngerTime(PERSISTENT_ANGER_TIME.sample(this.random));
+        this.setTimeToRemainAngry(PERSISTENT_ANGER_TIME.sample(this.random));
     }
 
     @Override
-    public void setRemainingPersistentAngerTime(int i) {
-        this.remainingPersistentAngerTime = i;
+    public void setPersistentAngerEndTime(long endTime) {
+        this.persistentAngerEndTime = endTime;
     }
 
     @Override
-    public int getRemainingPersistentAngerTime() {
-        return this.remainingPersistentAngerTime;
+    public long getPersistentAngerEndTime() {
+        return this.persistentAngerEndTime;
     }
 
     @Override
-    public void setPersistentAngerTarget(@Nullable UUID uUID) {
-        this.persistentAngerTarget = uUID;
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {
+        this.persistentAngerTarget = target;
     }
 
     @Nullable
     @Override
-    public UUID getPersistentAngerTarget() {
+    public EntityReference<LivingEntity> getPersistentAngerTarget() {
         return this.persistentAngerTarget;
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         this.addPersistentAngerSaveData(compoundTag);
         if (this.prideId != null) {
-            compoundTag.putUUID("Pride", this.prideId);
+            compoundTag.store("Pride", UUIDUtil.CODEC, this.prideId);
         }
         if (this.homePos != null) {
-            compoundTag.put("Home", NbtUtils.writeBlockPos(this.homePos));
+            compoundTag.store("Home", BlockPos.CODEC, this.homePos);
         }
         compoundTag.putInt("Hunger", this.hunger);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
         this.readPersistentAngerSaveData(this.level(), compoundTag);
-        this.prideId = compoundTag.hasUUID("Pride") ? compoundTag.getUUID("Pride") : null;
-        this.homePos = NbtUtils.readBlockPos(compoundTag, "Home").orElse(null);
-        this.hunger = compoundTag.getInt("Hunger");
+        this.prideId = compoundTag.read("Pride", UUIDUtil.CODEC).orElse(null);
+        this.homePos = compoundTag.read("Home", BlockPos.CODEC).orElse(null);
+        this.hunger = compoundTag.getIntOr("Hunger", 0);
     }
 
     @Override

@@ -170,7 +170,7 @@ public class HyenaThreatResponseGoal extends Goal {
 
     private int courage(Player player) {
         int courage = 1 + this.hyena.countAdultsNearby(GROUP_RANGE);
-        if (this.hyena.level().isNight()) {
+        if (this.hyena.level().isDarkOutside()) {
             courage++;
         }
         if (player.getHealth() <= player.getMaxHealth() * 0.5F) {

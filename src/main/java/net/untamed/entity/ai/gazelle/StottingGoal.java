@@ -71,7 +71,7 @@ public class StottingGoal extends Goal {
         Vec3 away = this.gazelle.position().subtract(predator.position()).multiply(1.0D, 0.0D, 1.0D);
         away = away.lengthSqr() > 1.0E-4D ? away.normalize().scale(AWAY_PUSH) : Vec3.ZERO;
         this.gazelle.setDeltaMovement(away.x, JUMP_VELOCITY, away.z);
-        this.gazelle.hasImpulse = true;
+        this.gazelle.needsSync = true;
         this.jumpsLeft--;
         this.nextJumpTicks = JUMP_INTERVAL;
     }

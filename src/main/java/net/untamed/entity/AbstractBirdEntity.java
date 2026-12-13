@@ -16,7 +16,6 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,8 +31,10 @@ import net.untamed.entity.ai.bird.BirdThreatGoal;
 import net.untamed.init.SoundInit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.registries.BuiltInRegistries;
 
-public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal {
+public abstract class AbstractBirdEntity extends Animal {
 
     public enum BirdPose {
         NONE, PERCHED, SLEEPING, HOVERING, FROZEN, BEATING;
@@ -68,8 +69,8 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
     protected AbstractBirdEntity(EntityType<? extends AbstractBirdEntity> entityType, Level level) {
         super(entityType, level);
         this.moveControl = new FlyingMoveControl(this, 10, false);
-        this.setPathfindingMalus(PathType.DANGER_FIRE, -1.0F);
-        this.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE, -1.0F);
         this.setPathfindingMalus(PathType.WATER, -1.0F);
     }
 
@@ -108,7 +109,7 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new BirdThreatGoal(this));
         this.goalSelector.addGoal(2, new BreedGoal(this, 1.0D));
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.0D, Ingredient.of(this.getFoodTag()), false));
+        this.goalSelector.addGoal(3, new TemptGoal(this, 1.0D, Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(this.getFoodTag())), false));
         this.goalSelector.addGoal(4, new FollowParentGoal(this, 1.1D));
         this.goalSelector.addGoal(6, new BirdRoostGoal(this));
         this.goalSelector.addGoal(7, new BirdPerchGoal(this));
@@ -123,7 +124,7 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
         FlyingPathNavigation navigation = new FlyingPathNavigation(this, level);
         navigation.setCanOpenDoors(false);
         navigation.setCanFloat(true);
-        navigation.setCanPassDoors(true);
+        navigation.getNodeEvaluator().setCanPassDoors(true);
         return navigation;
     }
 
@@ -147,18 +148,22 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
     }
 
     @Override
+    protected boolean omnidirectionalAirMover() {
+        return true;
+    }
+
     public boolean isFlying() {
         return !this.onGround();
     }
 
     public boolean isRoostTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 13000L && time <= 23000L;
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
@@ -173,8 +178,8 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float amount) {
-        boolean result = super.hurt(damageSource, amount);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float amount) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, amount);
         if (result && !this.level().isClientSide()) {
             this.alarm(200);
             this.setBirdPose(BirdPose.NONE);
@@ -189,7 +194,7 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
     public void onFed(float healAmount) {
         this.heal(healAmount);
         this.lastAteTime = this.level().getGameTime();
-        this.playSound(SoundEvents.GENERIC_EAT, 0.4F, 1.4F + this.random.nextFloat() * 0.2F);
+        this.playSound(SoundEvents.GENERIC_EAT.value(), 0.4F, 1.4F + this.random.nextFloat() * 0.2F);
     }
 
     public BirdPose getBirdPose() {
@@ -300,7 +305,7 @@ public abstract class AbstractBirdEntity extends Animal implements FlyingAnimal 
     }
 
     @Override
-    public boolean causeFallDamage(float distance, float multiplier, @NotNull DamageSource source) {
+    public boolean causeFallDamage(double distance, float multiplier, @NotNull DamageSource source) {
         return false;
     }
 

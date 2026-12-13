@@ -1,19 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.QuetzalEntity;
-import org.jetbrains.annotations.NotNull;
+import net.untamed.entity.render.state.QuetzalRenderState;
 
 @Environment(EnvType.CLIENT)
-public class QuetzalModel<T extends QuetzalEntity> extends HierarchicalModel<T> {
+public class QuetzalModel extends EntityModel<QuetzalRenderState> {
 
     private static final float TAIL_HANG = -1.25F;
     private static final float TAIL_FLIGHT = -1.45F;
@@ -43,7 +40,7 @@ public class QuetzalModel<T extends QuetzalEntity> extends HierarchicalModel<T> 
     private boolean longPlumes;
 
     public QuetzalModel(ModelPart root) {
-        super();
+        super(root);
         this.body = root.getChild("body");
         this.head = this.body.getChild("head");
         this.tail = this.body.getChild("tail");
@@ -57,6 +54,14 @@ public class QuetzalModel<T extends QuetzalEntity> extends HierarchicalModel<T> 
         ModelPart plume2 = plume.getChild("plume2");
         ModelPart plume3 = plume2.getChild("plume3");
         this.plumes = new ModelPart[]{plume, plume2, plume3};
+    }
+
+    private void prepare(QuetzalRenderState state) {
+        this.flyAmount = state.flyAmount;
+        this.hoverAmount = state.hoverAmount;
+        this.sleepAmount = state.sleepAmount;
+        this.frozenAmount = state.frozenAmount;
+        this.longPlumes = state.longPlumes;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -97,17 +102,14 @@ public class QuetzalModel<T extends QuetzalEntity> extends HierarchicalModel<T> 
     }
 
     @Override
-    public void prepareMobModel(T entity, float limbSwing, float limbSwingAmount, float partialTick) {
-        this.flyAmount = entity.getFlyAmount(partialTick);
-        this.hoverAmount = entity.getHoverAmount(partialTick);
-        this.sleepAmount = entity.getSleepAmount(partialTick);
-        this.frozenAmount = entity.getFrozenAmount(partialTick);
-        this.longPlumes = entity.hasPlumes();
-    }
-
-    @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(QuetzalRenderState state) {
+        this.prepare(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
+        this.resetPose();
         float headPitchRad = Mth.clamp(headPitch * ((float) Math.PI / 180.0F), -0.6F, 0.6F);
         this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
         this.head.xRot = headPitchRad;
@@ -155,21 +157,4 @@ public class QuetzalModel<T extends QuetzalEntity> extends HierarchicalModel<T> 
         }
     }
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public @NotNull ModelPart root() {
-        return this.body;
-    }
 }

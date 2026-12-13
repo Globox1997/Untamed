@@ -40,7 +40,7 @@ public class OctopusPounceGoal extends Goal {
         }
         this.prey = null;
         for (LivingEntity candidate : this.octopus.level().getEntitiesOfClass(LivingEntity.class, this.octopus.getBoundingBox().inflate(SEARCH_RANGE),
-                entity -> entity.isAlive() && entity.isInWater() && entity.getType().is(TagInit.OCTOPUS_PREY))) {
+                entity -> entity.isAlive() && entity.isInWater() && entity.is(TagInit.OCTOPUS_PREY))) {
             if (this.prey == null || this.octopus.distanceToSqr(candidate) < this.octopus.distanceToSqr(this.prey)) {
                 this.prey = candidate;
             }
@@ -95,11 +95,11 @@ public class OctopusPounceGoal extends Goal {
             if (direction.lengthSqr() > 1.0E-4D) {
                 direction = direction.normalize();
                 this.octopus.setDeltaMovement(direction.scale(LUNGE_SPEED));
-                this.octopus.hasImpulse = true;
+                this.octopus.needsSync = true;
             }
             this.octopus.startPounce();
             if (distance < BITE_DISTANCE || this.octopus.isWithinMeleeAttackRange(this.prey)) {
-                this.octopus.doHurtTarget(this.prey);
+                this.octopus.doHurtTarget(getServerLevel(this.octopus), this.prey);
             }
         }
     }

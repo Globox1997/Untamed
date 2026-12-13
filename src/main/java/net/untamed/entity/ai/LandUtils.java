@@ -16,6 +16,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Optional;
+import java.util.function.Predicate;
+
 public final class LandUtils {
 
     private LandUtils() {}
@@ -52,7 +55,7 @@ public final class LandUtils {
         }
 
         private int get(int x, int z) {
-            long key = ChunkPos.asLong(x, z);
+            long key = ChunkPos.pack(x, z);
             if (this.cache.containsKey(key)) {
                 return this.cache.get(key);
             }
@@ -60,6 +63,15 @@ public final class LandUtils {
             this.cache.put(key, height);
             return height;
         }
+    }
+
+    public static Optional<BlockPos> findClosestMatch(BlockPos origin, int horizontal, int vertical, Predicate<BlockPos> predicate) {
+        for (BlockPos pos : BlockPos.withinBoxByManhattanDistance(origin, horizontal, vertical, horizontal)) {
+            if (predicate.test(pos)) {
+                return Optional.of(pos);
+            }
+        }
+        return Optional.empty();
     }
 
     public static int roostScore(ServerLevel level, BlockPos pos) {

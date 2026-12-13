@@ -1,19 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
-import net.untamed.entity.OctopusEntity;
+import net.untamed.entity.render.state.OctopusRenderState;
 
 @Environment(EnvType.CLIENT)
-public class OctopusModel<T extends OctopusEntity> extends HierarchicalModel<T> {
+public class OctopusModel extends EntityModel<OctopusRenderState> {
 
     private static final float RING_RADIUS = 2.5F;
     private static final String[] ARM_NAMES = {"arm0", "arm2", "arm3", "arm1", "arm5", "arm7", "arm6", "arm4"};
@@ -34,10 +31,9 @@ public class OctopusModel<T extends OctopusEntity> extends HierarchicalModel<T> 
     private float pounceAmount;
     private float reachAmount;
     private float stalkAmount;
-    private int tint = -1;
 
     public OctopusModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.base = this.root.getChild("base");
         this.head = this.base.getChild("head");
@@ -47,6 +43,15 @@ public class OctopusModel<T extends OctopusEntity> extends HierarchicalModel<T> 
             this.slots[i] = this.root.getChild(ARM_NAMES[i]);
             this.arms[i] = this.slots[i].getChild("segment");
         }
+    }
+
+    private void prepare(OctopusRenderState state) {
+        this.restAmount = state.restAmount;
+        this.jetAmount = state.jetAmount;
+        this.threatAmount = state.threatAmount;
+        this.pounceAmount = state.pounceAmount;
+        this.reachAmount = state.reachAmount;
+        this.stalkAmount = state.stalkAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -98,22 +103,16 @@ public class OctopusModel<T extends OctopusEntity> extends HierarchicalModel<T> 
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.jetAmount = entity.getJetAmount(partialTick);
-        this.threatAmount = entity.getThreatAmount(partialTick);
-        this.pounceAmount = entity.getPounceAmount(partialTick);
-        this.reachAmount = entity.getReachAmount(partialTick);
-        this.stalkAmount = entity.getStalkAmount(partialTick);
-        float threat = this.threatAmount;
-        this.tint = FastColor.ARGB32.colorFromFloat(1.0F, Mth.lerp(threat, 1.0F, 0.55F), Mth.lerp(threat, 1.0F, 0.2F), Mth.lerp(threat, 1.0F, 0.15F));
-    }
+    public void setupAnim(OctopusRenderState state) {
+        this.prepare(state);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
+        this.resetPose();
 
-    @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-
-        boolean crawling = entity.isCrawling();
+        boolean crawling = state.crawling;
         float swimStrength = crawling ? 0.0F : Mth.clamp(limbSwingAmount, 0.0F, 1.0F);
         float crawlStrength = crawling ? Mth.clamp(limbSwingAmount, 0.0F, 1.0F) : 0.0F;
         float calm = 1.0F - Math.max(this.restAmount, this.stalkAmount * 0.7F);
@@ -175,31 +174,4 @@ public class OctopusModel<T extends OctopusEntity> extends HierarchicalModel<T> 
             arm.zRot = lift;
         }
     }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        this.renderScaled(poseStack, vertexConsumer, i, j, FastColor.ARGB32.multiply(k, this.tint));
-    }
-
-    public void renderOverlay(PoseStack poseStack, VertexConsumer vertexConsumer, int light, int overlay, int color) {
-        this.renderScaled(poseStack, vertexConsumer, light, overlay, color);
-    }
-
-    private void renderScaled(PoseStack poseStack, VertexConsumer vertexConsumer, int light, int overlay, int color) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, light, overlay, color);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, light, overlay, color);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
-    }
-
 }

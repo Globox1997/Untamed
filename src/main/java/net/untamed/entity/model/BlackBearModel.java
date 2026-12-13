@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.BlackBearEntity;
+import net.untamed.entity.render.state.BlackBearRenderState;
 
 @Environment(EnvType.CLIENT)
-public class BlackBearModel<T extends BlackBearEntity> extends HierarchicalModel<T> {
+public class BlackBearModel extends EntityModel<BlackBearRenderState> {
 
     private final ModelPart root;
     private final ModelPart body;
@@ -32,7 +30,7 @@ public class BlackBearModel<T extends BlackBearEntity> extends HierarchicalModel
     private float rubAmount;
 
     public BlackBearModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.body = this.root.getChild("body");
         this.head = this.body.getChild("head");
@@ -42,6 +40,15 @@ public class BlackBearModel<T extends BlackBearEntity> extends HierarchicalModel
         this.rightLegBack = this.root.getChild("rightLegBack");
         this.leftLegFront = this.root.getChild("leftLegFront");
         this.rightLegFront = this.root.getChild("rightLegFront");
+    }
+
+    private void prepare(BlackBearRenderState state) {
+        this.standAmount = state.standAmount;
+        this.restAmount = state.restAmount;
+        this.forageAmount = state.forageAmount;
+        this.eatAmount = state.eatAmount;
+        this.huffAmount = state.huffAmount;
+        this.rubAmount = state.rubAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -75,18 +82,14 @@ public class BlackBearModel<T extends BlackBearEntity> extends HierarchicalModel
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.standAmount = entity.getStandAmount(partialTick);
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.forageAmount = entity.getForageAmount(partialTick);
-        this.eatAmount = entity.getEatAmount(partialTick);
-        this.huffAmount = entity.getHuffAmount(partialTick);
-        this.rubAmount = entity.getRubAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(BlackBearRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.rightLegBack.xRot = Mth.cos(f * 0.6662F) * 1.4F * g;
@@ -156,24 +159,6 @@ public class BlackBearModel<T extends BlackBearEntity> extends HierarchicalModel
             this.body.zRot += Mth.sin(ageInTicks * 0.25F) * 0.12F * this.rubAmount;
             this.body.y += Mth.sin(ageInTicks * 0.5F) * 0.4F * this.rubAmount;
         }
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

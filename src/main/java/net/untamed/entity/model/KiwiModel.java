@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.KiwiEntity;
+import net.untamed.entity.render.state.KiwiRenderState;
 
 @Environment(EnvType.CLIENT)
-public class KiwiModel<T extends KiwiEntity> extends HierarchicalModel<T> {
+public class KiwiModel extends EntityModel<KiwiRenderState> {
 
     private final ModelPart root;
     private final ModelPart waist;
@@ -26,13 +24,20 @@ public class KiwiModel<T extends KiwiEntity> extends HierarchicalModel<T> {
     private float defendAmount;
 
     public KiwiModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.waist = this.root.getChild("waist");
         this.body = this.waist.getChild("body");
         this.head = this.body.getChild("head");
         this.leftLeg = this.waist.getChild("leftLeg");
         this.rightLeg = this.waist.getChild("rightLeg");
+    }
+
+    private void prepare(KiwiRenderState state) {
+        this.sleepAmount = state.sleepAmount;
+        this.restVariant = state.restVariant;
+        this.probeAmount = state.probeAmount;
+        this.defendAmount = state.defendAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -58,16 +63,14 @@ public class KiwiModel<T extends KiwiEntity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.sleepAmount = entity.getSleepAmount(partialTick);
-        this.restVariant = entity.getRestVariant();
-        this.probeAmount = entity.getProbeAmount(partialTick);
-        this.defendAmount = entity.getDefendAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(KiwiRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.leftLeg.xRot = Mth.cos(f * 0.6662F * 1.5F) * 1.2F * g;
@@ -95,24 +98,6 @@ public class KiwiModel<T extends KiwiEntity> extends HierarchicalModel<T> {
             this.leftLeg.xRot = Mth.lerp(this.sleepAmount, this.leftLeg.xRot, 1.5F);
             this.rightLeg.xRot = Mth.lerp(this.sleepAmount, this.rightLeg.xRot, 1.5F);
         }
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

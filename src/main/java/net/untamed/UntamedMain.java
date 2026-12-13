@@ -2,7 +2,7 @@ package net.untamed;
 
 import net.fabricmc.api.ModInitializer;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import net.untamed.init.*;
 import org.slf4j.Logger;
@@ -26,7 +26,7 @@ public class UntamedMain implements ModInitializer {
 		CompatInit.init();
 	}
 
-	public static ResourceLocation identifierOf(String path) {
-		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+	public static Identifier identifierOf(String path) {
+		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 }

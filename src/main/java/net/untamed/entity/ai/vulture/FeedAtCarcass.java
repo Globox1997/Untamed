@@ -105,7 +105,7 @@ public class FeedAtCarcass extends Behavior<VultureEntity> {
         } else {
             return;
         }
-        vulture.playSound(SoundEvents.GENERIC_EAT, 0.6F, 0.8F + vulture.getRandom().nextFloat() * 0.3F);
+        vulture.playSound(SoundEvents.GENERIC_EAT.value(), 0.6F, 0.8F + vulture.getRandom().nextFloat() * 0.3F);
     }
 
     private void squabble(ServerLevel level, VultureEntity vulture, long time) {
@@ -119,7 +119,7 @@ public class FeedAtCarcass extends Behavior<VultureEntity> {
         vulture.setAction(VultureEntity.ACTION_SQUABBLING);
         vulture.getLookControl().setLookAt(rival);
         vulture.playSound(SoundInit.VULTURE_IDLE_EVENT, 1.0F, 1.3F + vulture.getRandom().nextFloat() * 0.2F);
-        rival.knockback(SQUABBLE_PUSH, vulture.getX() - rival.getX(), vulture.getZ() - rival.getZ());
+        rival.knockback(SQUABBLE_PUSH, vulture.getX() - rival.getX(), vulture.getZ() - rival.getZ(), vulture.damageSources().mobAttack(vulture), 0.0F);
     }
 
     @Override

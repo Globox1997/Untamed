@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.BuffaloEntity;
+import net.untamed.entity.render.state.BuffaloRenderState;
 
 @Environment(EnvType.CLIENT)
-public class BuffaloModel<T extends BuffaloEntity> extends HierarchicalModel<T> {
+public class BuffaloModel extends EntityModel<BuffaloRenderState> {
 
     private final ModelPart root;
     private final ModelPart waist;
@@ -32,7 +30,7 @@ public class BuffaloModel<T extends BuffaloEntity> extends HierarchicalModel<T> 
     private float chargeAmount;
 
     public BuffaloModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.waist = this.root.getChild("waist");
         this.body = this.waist.getChild("body");
@@ -45,6 +43,13 @@ public class BuffaloModel<T extends BuffaloEntity> extends HierarchicalModel<T> 
         this.rightFrontLeg = this.waist.getChild("rightFrontLeg");
         this.leftBackLeg = this.waist.getChild("leftBackLeg");
         this.rightBackLeg = this.waist.getChild("rightBackLeg");
+    }
+
+    private void prepare(BuffaloRenderState state) {
+        this.grazeAmount = state.grazeAmount;
+        this.restAmount = state.restAmount;
+        this.warnAmount = state.warnAmount;
+        this.chargeAmount = state.chargeAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -83,23 +88,21 @@ public class BuffaloModel<T extends BuffaloEntity> extends HierarchicalModel<T> 
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.grazeAmount = entity.getGrazeAmount(partialTick);
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.warnAmount = entity.getWarnAmount(partialTick);
-        this.chargeAmount = entity.getChargeAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(BuffaloRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.rightBackLeg.xRot = Mth.cos(f * 0.6662F) * 1.4F * g;
         this.leftBackLeg.xRot = Mth.cos(f * 0.6662F + (float) Math.PI) * 1.4F * g;
         this.rightFrontLeg.xRot = Mth.cos(f * 0.6662F + (float) Math.PI) * 1.4F * g;
         this.leftFrontLeg.xRot = Mth.cos(f * 0.6662F) * 1.4F * g;
-        this.horns.visible = !entity.isBaby();
+        this.horns.visible = !state.isBaby;
 
         if (this.grazeAmount > 0.0F) {
             this.body.xRot += 0.2F * this.grazeAmount;
@@ -127,24 +130,6 @@ public class BuffaloModel<T extends BuffaloEntity> extends HierarchicalModel<T> 
             this.leftBackLeg.zRot = Mth.lerp(this.restAmount, this.leftBackLeg.yRot, -1.45F);
             this.rightBackLeg.zRot = Mth.lerp(this.restAmount, this.rightBackLeg.yRot, 1.45F);
         }
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

@@ -3,9 +3,7 @@
   "category": "food",
   "cookingtime": 600,
   "experience": 0.35,
-  "ingredient": {
-    "item": "untamed:raw_bison"
-  },
+  "ingredient": "untamed:raw_bison",
   "result": {
     "id": "untamed:cooked_bison"
   }

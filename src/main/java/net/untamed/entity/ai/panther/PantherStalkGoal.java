@@ -111,7 +111,7 @@ public class PantherStalkGoal extends Goal {
         if (this.attackCooldown > 0) {
             this.attackCooldown--;
         } else if (this.panther.isWithinMeleeAttackRange(this.prey)) {
-            this.panther.doHurtTarget(this.prey);
+            this.panther.doHurtTarget(getServerLevel(this.panther), this.prey);
             this.attackCooldown = 15;
         }
         if (distance > GIVE_UP_DISTANCE || (this.chaseTicks > MAX_CHASE_TICKS && distance > POUNCE_DISTANCE)) {
@@ -132,7 +132,7 @@ public class PantherStalkGoal extends Goal {
         if (direction.lengthSqr() > 1.0E-4D) {
             direction = direction.normalize();
             this.panther.setDeltaMovement(direction.x * POUNCE_HORIZONTAL, POUNCE_VERTICAL, direction.z * POUNCE_HORIZONTAL);
-            this.panther.hasImpulse = true;
+            this.panther.needsSync = true;
         }
         this.panther.startPounce();
         this.chasing = true;

@@ -1,18 +1,17 @@
 package net.untamed.entity.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.RaccoonEntity;
+import net.untamed.entity.render.state.RaccoonRenderState;
 
 @Environment(EnvType.CLIENT)
-public class RaccoonModel<T extends RaccoonEntity> extends HierarchicalModel<T> {
+public class RaccoonModel extends EntityModel<RaccoonRenderState> {
 
     private static final float TAIL_BASE_PITCH = -0.4F;
     private static final float TAIL_MID_PITCH = -0.15F;
@@ -45,7 +44,7 @@ public class RaccoonModel<T extends RaccoonEntity> extends HierarchicalModel<T> 
     private int restVariant;
 
     public RaccoonModel(ModelPart root) {
-        super();
+        super(root);
         this.root = root.getChild("root");
         this.body = this.root.getChild("body");
         this.head = this.body.getChild("head");
@@ -60,6 +59,15 @@ public class RaccoonModel<T extends RaccoonEntity> extends HierarchicalModel<T> 
         this.rightFrontLeg = this.root.getChild("rightFrontLeg");
         this.leftBackLeg = this.root.getChild("leftBackLeg");
         this.rightBackLeg = this.root.getChild("rightBackLeg");
+    }
+
+    private void prepare(RaccoonRenderState state) {
+        this.restAmount = state.restAmount;
+        this.douseAmount = state.douseAmount;
+        this.sitAmount = state.sitAmount;
+        this.hissAmount = state.hissAmount;
+        this.forageAmount = state.forageAmount;
+        this.restVariant = state.restVariant;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -97,18 +105,14 @@ public class RaccoonModel<T extends RaccoonEntity> extends HierarchicalModel<T> 
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.douseAmount = entity.getDouseAmount(partialTick);
-        this.sitAmount = entity.getSitAmount(partialTick);
-        this.hissAmount = entity.getHissAmount(partialTick);
-        this.forageAmount = entity.getForageAmount(partialTick);
-        this.restVariant = entity.getRestVariant();
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(RaccoonRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
 
@@ -227,24 +231,6 @@ public class RaccoonModel<T extends RaccoonEntity> extends HierarchicalModel<T> 
         this.root.translateAndRotate(poseStack);
         this.body.translateAndRotate(poseStack);
         this.head.translateAndRotate(poseStack);
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

@@ -91,7 +91,7 @@ public class BearScavengeGoal extends Goal {
                 this.food.setItem(stack);
             }
             this.bear.feed(ITEM_FOOD);
-            this.bear.playSound(SoundEvents.GENERIC_EAT, 1.0F, 0.8F);
+            this.bear.playSound(SoundEvents.GENERIC_EAT.value(), 1.0F, 0.8F);
         }
     }
 

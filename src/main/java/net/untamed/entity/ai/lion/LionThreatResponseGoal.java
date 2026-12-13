@@ -194,7 +194,7 @@ public class LionThreatResponseGoal extends Goal {
         if (player.isDiscrete()) {
             scale *= 0.6D;
         }
-        if (this.lion.level().isNight()) {
+        if (this.lion.level().isDarkOutside()) {
             scale *= 1.25D;
         }
         if (this.lion.countAdultsNearby(GROUP_RANGE) >= 2) {

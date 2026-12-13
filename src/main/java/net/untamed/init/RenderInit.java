@@ -2,7 +2,7 @@ package net.untamed.init;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.untamed.UntamedMain;
@@ -50,22 +50,22 @@ public class RenderInit {
         EntityRendererRegistry.register(EntityInit.QUETZAL, QuetzalRenderer::new);
         EntityRendererRegistry.register(EntityInit.BLUEWING, BluewingRenderer::new);
         // Entity Layer
-        EntityModelLayerRegistry.registerModelLayer(LION_LAYER, LionModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(LIONESS_LAYER, LionessModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(RHINO_LAYER, RhinoModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(CAPYBARA_LAYER, CapybaraModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(OCTOPUS_LAYER, OctopusModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(KIWI_LAYER, KiwiModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(BLACK_BEAR_LAYER, BlackBearModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(BUFFALO_LAYER, BuffaloModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(BISON_LAYER, BisonModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(VULTURE_LAYER, VultureModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(BLACK_PANTHER_LAYER, BlackPantherModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(HYENA_LAYER, HyenaModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(GAZELLE_LAYER, GazelleModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(RACCOON_LAYER, RaccoonModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(SNOW_LEOPARD_LAYER, SnowLeopardModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(QUETZAL_LAYER, QuetzalModel::createBodyLayer);
-        EntityModelLayerRegistry.registerModelLayer(BLUEWING_LAYER, BluewingModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(LION_LAYER, LionModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(LIONESS_LAYER, LionessModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(RHINO_LAYER, RhinoModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(CAPYBARA_LAYER, CapybaraModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(OCTOPUS_LAYER, OctopusModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(KIWI_LAYER, KiwiModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(BLACK_BEAR_LAYER, BlackBearModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(BUFFALO_LAYER, BuffaloModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(BISON_LAYER, BisonModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(VULTURE_LAYER, VultureModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(BLACK_PANTHER_LAYER, BlackPantherModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(HYENA_LAYER, HyenaModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(GAZELLE_LAYER, GazelleModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(RACCOON_LAYER, RaccoonModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(SNOW_LEOPARD_LAYER, SnowLeopardModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(QUETZAL_LAYER, QuetzalModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(BLUEWING_LAYER, BluewingModel::createBodyLayer);
     }
 }

@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.HyenaEntity;
+import net.untamed.entity.render.state.HyenaRenderState;
 
 @Environment(EnvType.CLIENT)
-public class HyenaModel<T extends HyenaEntity> extends HierarchicalModel<T> {
+public class HyenaModel extends EntityModel<HyenaRenderState> {
 
     private static final float SIDE_ROLL = 1.5F;
     private static final float HEAD_COUNTER_ROLL = 0.75F;
@@ -41,7 +39,7 @@ public class HyenaModel<T extends HyenaEntity> extends HierarchicalModel<T> {
     private float eatAmount;
 
     public HyenaModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.body = this.root.getChild("body");
         this.body2 = this.body.getChild("body2");
@@ -53,6 +51,16 @@ public class HyenaModel<T extends HyenaEntity> extends HierarchicalModel<T> {
         this.leftEar = this.head.getChild("leftEar");
         this.leftFrontLeg = this.body.getChild("leftFrontLeg");
         this.rightFrontLeg = this.body.getChild("rightFrontLeg");
+    }
+
+    private void prepare(HyenaRenderState state) {
+        this.restAmount = state.restAmount;
+        this.restVariant = state.restVariant;
+        this.sniffAmount = state.sniffAmount;
+        this.alertAmount = state.alertAmount;
+        this.excitedAmount = state.excitedAmount;
+        this.whoopAmount = state.whoopAmount;
+        this.eatAmount = state.eatAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -93,19 +101,14 @@ public class HyenaModel<T extends HyenaEntity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.restVariant = entity.getRestVariant();
-        this.sniffAmount = entity.getSniffAmount(partialTick);
-        this.alertAmount = entity.getAlertAmount(partialTick);
-        this.excitedAmount = entity.getExcitedAmount(partialTick);
-        this.whoopAmount = entity.getWhoopAmount(partialTick);
-        this.eatAmount = entity.getEatAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(HyenaRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.xRot = j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.tail.yRot = Mth.cos(f * 0.6662F) * 0.3F * g;
@@ -183,24 +186,6 @@ public class HyenaModel<T extends HyenaEntity> extends HierarchicalModel<T> {
         upperFront.zRot = Mth.lerp(r, upperFront.zRot, -UPPER_FRONT_LEG_DROP * side);
         upperBack.zRot = Mth.lerp(r, upperBack.zRot, -UPPER_BACK_LEG_DROP * side);
         this.tail.xRot = Mth.lerp(r, this.tail.xRot, 1.0F);
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

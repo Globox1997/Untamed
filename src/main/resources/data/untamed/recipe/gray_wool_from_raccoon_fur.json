@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "building",
   "ingredients": [
-    {
-      "item": "untamed:raccoon_fur"
-    },
-    {
-      "item": "untamed:raccoon_fur"
-    }
+    "untamed:raccoon_fur",
+    "untamed:raccoon_fur"
   ],
   "result": {
     "count": 1,

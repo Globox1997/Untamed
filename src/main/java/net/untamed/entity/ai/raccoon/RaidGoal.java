@@ -6,7 +6,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.ai.goal.MoveToBlockGoal;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.untamed.entity.RaccoonEntity;
 import net.untamed.init.ConfigInit;
+import net.minecraft.server.level.ServerLevel;
 
 public class RaidGoal extends MoveToBlockGoal {
 
@@ -40,7 +41,7 @@ public class RaidGoal extends MoveToBlockGoal {
     public boolean canUse() {
         return !this.raccoon.isBaby() && !this.raccoon.isRestTime() && this.raccoon.getMainHandItem().isEmpty() && this.raccoon.isHungry()
                 && !this.raccoon.isAlarmed() && !this.raccoon.isResting() && (ConfigInit.CONFIG.raccoonsRaidCrops || ConfigInit.CONFIG.raccoonsRaidContainers)
-                && this.raccoon.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && super.canUse();
+                && (this.raccoon.level() instanceof ServerLevel griefLevel && griefLevel.getGameRules().get(GameRules.MOB_GRIEFING)) && super.canUse();
     }
 
     @Override

@@ -14,6 +14,7 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import net.minecraft.world.entity.animal.feline.CatSoundVariants;
 
 public class RaccoonThreatGoal extends Goal {
 
@@ -64,7 +65,7 @@ public class RaccoonThreatGoal extends Goal {
         }
         LivingEntity nearest = null;
         for (LivingEntity predator : this.raccoon.level().getEntitiesOfClass(LivingEntity.class, this.raccoon.getBoundingBox().inflate(PREDATOR_DETECT),
-                entity -> entity.isAlive() && entity.getType().is(TagInit.RACCOON_PREDATORS))) {
+                entity -> entity.isAlive() && entity.is(TagInit.RACCOON_PREDATORS))) {
             if (nearest == null || this.raccoon.distanceToSqr(predator) < this.raccoon.distanceToSqr(nearest)) {
                 nearest = predator;
             }
@@ -193,11 +194,11 @@ public class RaccoonThreatGoal extends Goal {
                 this.raccoon.setRaccoonPose(RaccoonEntity.RaccoonPose.HISSING);
                 if (this.hissCooldown <= 0) {
                     this.hissCooldown = HISS_INTERVAL;
-                    this.raccoon.playSound(SoundEvents.CAT_HISS, 0.7F, 1.0F + this.raccoon.getRandom().nextFloat() * 0.2F);
+                    this.raccoon.playSound(SoundEvents.CAT_SOUNDS.get(CatSoundVariants.SoundSet.CLASSIC).adultSounds().hissSound().value(), 0.7F, 1.0F + this.raccoon.getRandom().nextFloat() * 0.2F);
                 }
                 if (!this.raccoon.isBaby() && this.biteCooldown <= 0 && this.raccoon.isWithinMeleeAttackRange(this.threat)) {
-                    this.raccoon.swing(InteractionHand.MAIN_HAND);
-                    this.raccoon.doHurtTarget(this.threat);
+                    this.raccoon.swingForAttack(InteractionHand.MAIN_HAND);
+                    this.raccoon.doHurtTarget(getServerLevel(this.raccoon), this.threat);
                     this.biteCooldown = BITE_COOLDOWN;
                 }
                 if (distance > CORNER_DISTANCE * 2.0D && !this.isGuardingKits()) {

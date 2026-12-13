@@ -1,7 +1,6 @@
 package net.untamed.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
@@ -10,6 +9,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -22,6 +22,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 public class BluewingEntity extends AbstractBirdEntity {
 
@@ -55,10 +59,10 @@ public class BluewingEntity extends AbstractBirdEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 8.0D).add(Attributes.FLYING_SPEED, 0.78D).add(Attributes.MOVEMENT_SPEED, 0.2D).add(Attributes.ATTACK_DAMAGE, 3.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 8.0D).add(Attributes.FLYING_SPEED, 0.78D).add(Attributes.MOVEMENT_SPEED, 0.2D).add(Attributes.ATTACK_DAMAGE, 3.0D);
     }
 
-    public static boolean checkBluewingEntitySpawnRules(EntityType<BluewingEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkBluewingEntitySpawnRules(EntityType<BluewingEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         return !levelAccessor.getBiome(blockPos).is(BiomeTags.IS_SAVANNA) ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
                 : isBrightEnoughToSpawn(levelAccessor, blockPos) && levelAccessor.getBlockState(blockPos.below()).is(TagInit.BLUEWINGS_SPAWNABLE_ON);
     }
@@ -106,7 +110,7 @@ public class BluewingEntity extends AbstractBirdEntity {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        BluewingEntity chick = EntityInit.BLUEWING.create(serverLevel);
+        BluewingEntity chick = EntityInit.BLUEWING.create(serverLevel, EntitySpawnReason.BREEDING);
         if (chick != null) {
             chick.familyId = this.familyId;
         }
@@ -114,7 +118,7 @@ public class BluewingEntity extends AbstractBirdEntity {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
             spawnGroupData = new BluewingGroupData();
         }
@@ -125,8 +129,8 @@ public class BluewingEntity extends AbstractBirdEntity {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.familyId == null) {
             this.familyId = this.getUUID();
         }
@@ -160,7 +164,7 @@ public class BluewingEntity extends AbstractBirdEntity {
     }
 
     private long chorusWindowKey() {
-        long dayTime = this.level().getDayTime();
+        long dayTime = this.level().getOverworldClockTime();
         long time = dayTime % 24000L;
         long day = dayTime / 24000L;
         if (time >= 23000L) {
@@ -226,16 +230,16 @@ public class BluewingEntity extends AbstractBirdEntity {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        this.familyId = compoundTag.hasUUID("Family") ? compoundTag.getUUID("Family") : null;
+        this.familyId = compoundTag.read("Family", UUIDUtil.CODEC).orElse(null);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         if (this.familyId != null) {
-            compoundTag.putUUID("Family", this.familyId);
+            compoundTag.store("Family", UUIDUtil.CODEC, this.familyId);
         }
     }
 }

@@ -13,6 +13,7 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import net.minecraft.world.entity.animal.feline.CatSoundVariants;
 
 public class KiwiThreatGoal extends Goal {
 
@@ -60,7 +61,7 @@ public class KiwiThreatGoal extends Goal {
         }
         LivingEntity nearest = null;
         for (LivingEntity predator : this.kiwi.level().getEntitiesOfClass(LivingEntity.class, this.kiwi.getBoundingBox().inflate(PREDATOR_DETECT),
-                entity -> entity.isAlive() && entity.getType().is(TagInit.KIWI_PREDATORS))) {
+                entity -> entity.isAlive() && entity.is(TagInit.KIWI_PREDATORS))) {
             if (nearest == null || this.kiwi.distanceToSqr(predator) < this.kiwi.distanceToSqr(nearest)) {
                 nearest = predator;
             }
@@ -185,10 +186,10 @@ public class KiwiThreatGoal extends Goal {
                 this.kiwi.setKiwiPose(KiwiEntity.KiwiPose.DEFENSIVE);
                 if (this.hissCooldown <= 0) {
                     this.hissCooldown = HISS_INTERVAL;
-                    this.kiwi.playSound(SoundEvents.CAT_HISS, 0.6F, 1.6F);
+                    this.kiwi.playSound(SoundEvents.CAT_SOUNDS.get(CatSoundVariants.SoundSet.CLASSIC).adultSounds().hissSound().value(), 0.6F, 1.6F);
                 }
                 if (!this.kiwi.isBaby() && this.kickCooldown <= 0 && this.kiwi.isWithinMeleeAttackRange(this.threat)) {
-                    this.kiwi.doHurtTarget(this.threat);
+                    this.kiwi.doHurtTarget(getServerLevel(this.kiwi), this.threat);
                     this.kickCooldown = KICK_COOLDOWN;
                 }
                 if (distance > CORNER_DISTANCE * 2.0D) {

@@ -1,18 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.RhinoEntity;
+import net.untamed.entity.render.state.RhinoRenderState;
 
 @Environment(EnvType.CLIENT)
-public class RhinoModel<T extends RhinoEntity> extends HierarchicalModel<T> {
+public class RhinoModel extends EntityModel<RhinoRenderState> {
 
     private final ModelPart root;
     private final ModelPart tail;
@@ -33,7 +31,7 @@ public class RhinoModel<T extends RhinoEntity> extends HierarchicalModel<T> {
     private float alertAmount;
 
     public RhinoModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.tail = this.root.getChild("tail");
         this.head = this.root.getChild("head");
@@ -45,6 +43,15 @@ public class RhinoModel<T extends RhinoEntity> extends HierarchicalModel<T> {
         this.leftBackLeg = this.root.getChild("leftBackLeg");
         this.leftFrontLeg = this.root.getChild("leftFrontLeg");
         this.rightFrontLeg = this.root.getChild("rightFrontLeg");
+    }
+
+    private void prepare(RhinoRenderState state) {
+        this.grazeAmount = state.grazeAmount;
+        this.restAmount = state.restAmount;
+        this.restVariant = state.restVariant;
+        this.warnAmount = state.warnAmount;
+        this.chargeAmount = state.chargeAmount;
+        this.alertAmount = state.alertAmount;
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -90,18 +97,14 @@ public class RhinoModel<T extends RhinoEntity> extends HierarchicalModel<T> {
     }
 
     @Override
-    public void prepareMobModel(T entity, float f, float g, float partialTick) {
-        this.grazeAmount = entity.getGrazeAmount(partialTick);
-        this.restAmount = entity.getRestAmount(partialTick);
-        this.restVariant = entity.getRestVariant();
-        this.warnAmount = entity.getWarnAmount(partialTick);
-        this.chargeAmount = entity.getChargeAmount(partialTick);
-        this.alertAmount = entity.getAlertAmount(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float f, float g, float h, float i, float j) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void setupAnim(RhinoRenderState state) {
+        this.prepare(state);
+        float f = state.walkAnimationPos;
+        float g = state.walkAnimationSpeed;
+        float h = state.ageInTicks;
+        float i = state.yRot;
+        float j = state.xRot;
+        this.resetPose();
         this.head.zRot = -j * (float) (Math.PI / 180.0);
         this.head.yRot = i * (float) (Math.PI / 180.0);
         this.tail.yRot = Mth.cos(f * 0.6662F) * 0.3F * g;
@@ -109,7 +112,7 @@ public class RhinoModel<T extends RhinoEntity> extends HierarchicalModel<T> {
         this.leftBackLeg.zRot = Mth.cos(f * 0.6662F + (float) Math.PI) * 1.4F * g;
         this.rightFrontLeg.zRot = Mth.cos(f * 0.6662F + (float) Math.PI) * 1.4F * g;
         this.leftFrontLeg.zRot = Mth.cos(f * 0.6662F) * 1.4F * g;
-        this.horns.visible = !entity.isBaby();
+        this.horns.visible = !state.isBaby;
 
         float idle = 1.0F - this.alertAmount;
         this.leftEar.yRot += Mth.sin(h * 0.07F) * 0.35F * idle;
@@ -145,24 +148,6 @@ public class RhinoModel<T extends RhinoEntity> extends HierarchicalModel<T> {
                 leg.zRot = Mth.lerp(this.restAmount, leg.zRot, 1.5F);
             }
         }
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public ModelPart root() {
-        return this.root;
     }
 
 }

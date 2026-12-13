@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "untamed:black_bear_pelt"
-    }
+    "untamed:black_bear_pelt"
   ],
   "result": {
     "count": 2,

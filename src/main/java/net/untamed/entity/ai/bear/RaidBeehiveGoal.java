@@ -7,8 +7,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
-import net.minecraft.world.entity.animal.Bee;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.entity.animal.bee.Bee;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import net.minecraft.world.entity.EntityReference;
 
 public class RaidBeehiveGoal extends Goal {
 
@@ -52,7 +53,7 @@ public class RaidBeehiveGoal extends Goal {
     @Override
     public boolean canUse() {
         if (this.bear.isBaby() || !this.bear.isPeckish() || this.bear.isAlarmed() || this.bear.getTarget() != null || this.bear.isResting()
-                || !(this.bear.level() instanceof ServerLevel serverLevel) || !serverLevel.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+                || !(this.bear.level() instanceof ServerLevel serverLevel) || !serverLevel.getGameRules().get(GameRules.MOB_GRIEFING)
                 || this.bear.getRandom().nextInt(reducedTickDelay(100)) != 0) {
             return false;
         }
@@ -156,7 +157,7 @@ public class RaidBeehiveGoal extends Goal {
     private void takeHoney() {
         Level level = this.bear.level();
         BlockState state = level.getBlockState(this.hive);
-        if (!(state.getBlock() instanceof BeehiveBlock beehive) || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+        if (!(state.getBlock() instanceof BeehiveBlock beehive) || !(level instanceof ServerLevel griefLevel && griefLevel.getGameRules().get(GameRules.MOB_GRIEFING))) {
             this.hive = null;
             return;
         }
@@ -166,11 +167,11 @@ public class RaidBeehiveGoal extends Goal {
         }
         for (Bee bee : level.getEntitiesOfClass(Bee.class, this.bear.getBoundingBox().inflate(BEE_ANGER_RANGE))) {
             bee.setTarget(this.bear);
-            bee.setPersistentAngerTarget(this.bear.getUUID());
+            bee.setPersistentAngerTarget(EntityReference.of(this.bear));
             bee.startPersistentAngerTimer();
         }
         this.bear.feed(HONEY_FOOD);
-        this.bear.playSound(SoundEvents.HONEY_DRINK, 1.0F, 0.8F);
+        this.bear.playSound(SoundEvents.HONEY_DRINK.value(), 1.0F, 0.8F);
         this.bear.setBearPose(BlackBearEntity.BearPose.EATING);
         this.eating = true;
         this.raidTicks = 0;

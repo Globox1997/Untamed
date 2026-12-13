@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CaveVines;
@@ -18,6 +18,8 @@ import net.untamed.entity.QuetzalEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
+import net.minecraft.server.level.ServerLevel;
+import net.untamed.entity.ai.LandUtils;
 
 public class HoverPluckGoal extends Goal {
 
@@ -47,10 +49,10 @@ public class HoverPluckGoal extends Goal {
     public boolean canUse() {
         Level level = this.quetzal.level();
         if (!this.quetzal.isHungry() || this.quetzal.isAlarmed() || this.quetzal.isBusy() || this.quetzal.isRoostTime()
-                || !level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) || this.quetzal.getRandom().nextInt(reducedTickDelay(START_CHANCE)) != 0) {
+                || !(level instanceof ServerLevel griefLevel && griefLevel.getGameRules().get(GameRules.MOB_GRIEFING)) || this.quetzal.getRandom().nextInt(reducedTickDelay(START_CHANCE)) != 0) {
             return false;
         }
-        this.fruit = BlockPos.findClosestMatch(this.quetzal.blockPosition(), SEARCH_HORIZONTAL, SEARCH_VERTICAL, pos -> isRipeFruit(level.getBlockState(pos))).orElse(null);
+        this.fruit = LandUtils.findClosestMatch(this.quetzal.blockPosition(), SEARCH_HORIZONTAL, SEARCH_VERTICAL, pos -> isRipeFruit(level.getBlockState(pos))).orElse(null);
         if (this.fruit == null) {
             return false;
         }

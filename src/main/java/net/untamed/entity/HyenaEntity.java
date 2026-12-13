@@ -2,8 +2,6 @@ package net.untamed.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -24,7 +22,7 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.ResetUniversalAngerTargetGoal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -41,6 +39,12 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 
 public class HyenaEntity extends Animal implements NeutralMob {
 
@@ -65,9 +69,9 @@ public class HyenaEntity extends Animal implements NeutralMob {
     private static final int RALLY_TICKS = 600;
 
     private int warningSoundTicks;
-    private int remainingPersistentAngerTime;
+    private long persistentAngerEndTime = NO_ANGER_END_TIME;
     @Nullable
-    private UUID persistentAngerTarget;
+    private EntityReference<LivingEntity> persistentAngerTarget;
 
     @Nullable
     private UUID clanId;
@@ -156,10 +160,10 @@ public class HyenaEntity extends Animal implements NeutralMob {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 16.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.28D).add(Attributes.ATTACK_DAMAGE, 5.0D);
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 16.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.28D).add(Attributes.ATTACK_DAMAGE, 5.0D);
     }
 
-    public static boolean checkHyenaEntitySpawnRules(EntityType<HyenaEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkHyenaEntitySpawnRules(EntityType<HyenaEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_SAVANNA)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -186,7 +190,7 @@ public class HyenaEntity extends Animal implements NeutralMob {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        HyenaEntity cub = EntityInit.HYENA.create(serverLevel);
+        HyenaEntity cub = EntityInit.HYENA.create(serverLevel, EntitySpawnReason.BREEDING);
         if (cub != null) {
             cub.joinClan(this.clanId, this.denPos);
         }
@@ -194,9 +198,9 @@ public class HyenaEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, MobSpawnType mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor serverLevelAccessor, DifficultyInstance difficultyInstance, EntitySpawnReason mobSpawnType, @Nullable SpawnGroupData spawnGroupData) {
         if (spawnGroupData == null) {
-            boolean natural = mobSpawnType == MobSpawnType.NATURAL || mobSpawnType == MobSpawnType.CHUNK_GENERATION;
+            boolean natural = mobSpawnType == EntitySpawnReason.NATURAL || mobSpawnType == EntitySpawnReason.CHUNK_GENERATION;
             spawnGroupData = natural ? new ClanGroupData(UUID.randomUUID(), this.blockPosition()) : new AgeableMobGroupData(false);
         }
         if (spawnGroupData instanceof ClanGroupData clanData) {
@@ -211,12 +215,12 @@ public class HyenaEntity extends Animal implements NeutralMob {
         return result;
     }
 
-    private void spawnClanMembers(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, ClanGroupData clanData) {
+    private void spawnClanMembers(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason spawnType, ClanGroupData clanData) {
         int members = 2 + this.random.nextInt(MAX_CLAN_SIZE - 2);
         for (int i = 0; i < members; i++) {
-            HyenaEntity member = EntityInit.HYENA.create(level.getLevel());
+            HyenaEntity member = EntityInit.HYENA.create(level.getLevel(), spawnType);
             if (member != null) {
-                member.moveTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
+                member.snapTo(this.getX(), this.getY(), this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
                 member.finalizeSpawn(level, difficulty, spawnType, clanData);
                 level.addFreshEntityWithPassengers(member);
             }
@@ -243,8 +247,8 @@ public class HyenaEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    protected void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel aiLevel) {
+        super.customServerAiStep(aiLevel);
         if (this.alarmTicks > 0) {
             this.alarmTicks--;
         }
@@ -355,12 +359,12 @@ public class HyenaEntity extends Animal implements NeutralMob {
     }
 
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 1000L && time <= 11500L;
     }
 
     public boolean isDawn() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 22500L || time < 1000L;
     }
 
@@ -382,8 +386,8 @@ public class HyenaEntity extends Animal implements NeutralMob {
     }
 
     @Override
-    public boolean hurt(DamageSource damageSource, float f) {
-        boolean result = super.hurt(damageSource, f);
+    public boolean hurtServer(ServerLevel hurtLevel, DamageSource damageSource, float f) {
+        boolean result = super.hurtServer(hurtLevel, damageSource, f);
         if (result && !this.level().isClientSide()) {
             this.alarmClan(200, 24.0D);
             this.clearHyenaPose(HyenaPose.RESTING);
@@ -410,14 +414,14 @@ public class HyenaEntity extends Animal implements NeutralMob {
 
     public void provokeBy(Player player, double rallyRange) {
         this.setTarget(player);
-        this.setPersistentAngerTarget(player.getUUID());
+        this.setPersistentAngerTarget(EntityReference.of(player));
         this.startPersistentAngerTimer();
         this.playerTolerance.remove(player.getUUID());
         this.requestWhoop(0, true);
         for (HyenaEntity member : this.clan) {
             if (member.isAlive() && !member.isBaby() && member.getTarget() == null && this.distanceToSqr(member) < rallyRange * rallyRange) {
                 member.setTarget(player);
-                member.setPersistentAngerTarget(player.getUUID());
+                member.setPersistentAngerTarget(EntityReference.of(player));
                 member.startPersistentAngerTimer();
             }
         }
@@ -478,16 +482,16 @@ public class HyenaEntity extends Animal implements NeutralMob {
         if (animal instanceof GazelleEntity gazelle && gazelle.isStotting()) {
             return false;
         }
-        return !animal.getType().is(TagInit.HYENA_LARGE_PREY) || hunters >= 4 || animal.isBaby();
+        return !animal.is(TagInit.HYENA_LARGE_PREY) || hunters >= 4 || animal.isBaby();
     }
 
     public static boolean isPreyType(LivingEntity entity) {
-        return entity.getType().is(TagInit.HYENA_PREY) || entity.getType().is(TagInit.HYENA_LARGE_PREY)
-                || (ConfigInit.CONFIG.hyenasHuntLivestock && entity.getType().is(TagInit.HYENA_LIVESTOCK_PREY));
+        return entity.is(TagInit.HYENA_PREY) || entity.is(TagInit.HYENA_LARGE_PREY)
+                || (ConfigInit.CONFIG.hyenasHuntLivestock && entity.is(TagInit.HYENA_LIVESTOCK_PREY));
     }
 
     @Override
-    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity) {
+    public boolean killedEntity(ServerLevel serverLevel, LivingEntity livingEntity, DamageSource killSource) {
         if (isPreyType(livingEntity)) {
             this.feed(HUNGRY);
             for (HyenaEntity member : this.clan) {
@@ -496,7 +500,7 @@ public class HyenaEntity extends Animal implements NeutralMob {
                 }
             }
         }
-        return super.killedEntity(serverLevel, livingEntity);
+        return super.killedEntity(serverLevel, livingEntity, killSource);
     }
 
     public void requestWhoop(int delay, boolean recruit) {
@@ -698,50 +702,50 @@ public class HyenaEntity extends Animal implements NeutralMob {
 
     @Override
     public void startPersistentAngerTimer() {
-        this.setRemainingPersistentAngerTime(PERSISTENT_ANGER_TIME.sample(this.random));
+        this.setTimeToRemainAngry(PERSISTENT_ANGER_TIME.sample(this.random));
     }
 
     @Override
-    public void setRemainingPersistentAngerTime(int i) {
-        this.remainingPersistentAngerTime = i;
+    public void setPersistentAngerEndTime(long endTime) {
+        this.persistentAngerEndTime = endTime;
     }
 
     @Override
-    public int getRemainingPersistentAngerTime() {
-        return this.remainingPersistentAngerTime;
+    public long getPersistentAngerEndTime() {
+        return this.persistentAngerEndTime;
     }
 
     @Override
-    public void setPersistentAngerTarget(@Nullable UUID uUID) {
-        this.persistentAngerTarget = uUID;
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {
+        this.persistentAngerTarget = target;
     }
 
     @Nullable
     @Override
-    public UUID getPersistentAngerTarget() {
+    public EntityReference<LivingEntity> getPersistentAngerTarget() {
         return this.persistentAngerTarget;
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         this.addPersistentAngerSaveData(compoundTag);
         if (this.clanId != null) {
-            compoundTag.putUUID("Clan", this.clanId);
+            compoundTag.store("Clan", UUIDUtil.CODEC, this.clanId);
         }
         if (this.denPos != null) {
-            compoundTag.put("Den", NbtUtils.writeBlockPos(this.denPos));
+            compoundTag.store("Den", BlockPos.CODEC, this.denPos);
         }
         compoundTag.putInt("Hunger", this.hunger);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
         this.readPersistentAngerSaveData(this.level(), compoundTag);
-        this.clanId = compoundTag.hasUUID("Clan") ? compoundTag.getUUID("Clan") : null;
-        this.denPos = NbtUtils.readBlockPos(compoundTag, "Den").orElse(null);
-        this.hunger = compoundTag.getInt("Hunger");
+        this.clanId = compoundTag.read("Clan", UUIDUtil.CODEC).orElse(null);
+        this.denPos = compoundTag.read("Den", BlockPos.CODEC).orElse(null);
+        this.hunger = compoundTag.getIntOr("Hunger", 0);
     }
 
     @Override

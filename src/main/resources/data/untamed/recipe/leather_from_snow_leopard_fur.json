@@ -2,9 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "untamed:snow_leopard_fur"
-    }
+    "untamed:snow_leopard_fur"
   ],
   "result": {
     "count": 2,

@@ -1,19 +1,16 @@
 package net.untamed.entity.model;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
-import net.untamed.entity.CapybaraEntity;
-import org.jetbrains.annotations.NotNull;
+import net.untamed.entity.render.state.CapybaraRenderState;
 
 @Environment(EnvType.CLIENT)
-public class CapybaraModel<T extends CapybaraEntity> extends HierarchicalModel<T> {
+public class CapybaraModel extends EntityModel<CapybaraRenderState> {
 
     private static final float WALK_CYCLE_FREQ = 0.6662F;
     private static final float WALK_CYCLE_AMP = 1.4F;
@@ -43,7 +40,7 @@ public class CapybaraModel<T extends CapybaraEntity> extends HierarchicalModel<T
     private final ModelPart rightBackLeg;
 
     public CapybaraModel(ModelPart modelPart) {
-        super();
+        super(modelPart);
         this.root = modelPart.getChild("root");
         this.body = this.root.getChild("body");
         this.tail = this.body.getChild("tail");
@@ -84,33 +81,38 @@ public class CapybaraModel<T extends CapybaraEntity> extends HierarchicalModel<T
     }
 
     @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(CapybaraRenderState state) {
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = state.walkAnimationSpeed;
+        float ageInTicks = state.ageInTicks;
+        float netHeadYaw = state.yRot;
+        float headPitch = state.xRot;
         float headYaw = netHeadYaw * ((float) Math.PI / 180.0F);
         float headPitchRad = Mth.clamp(headPitch * ((float) Math.PI / 180.0F), -0.6F, 0.6F);
 
-        this.resetPose();
+        this.resetCapybaraPose();
         this.head.yRot = headYaw;
-        int entityId = entity.getId();
+        int entityId = state.entityId;
         float ear = earFlap(entityId, ageInTicks);
         this.ear_left.yRot = 0.3927F + ear;
         this.ear_right.yRot = -0.3927F - ear;
 
-        if (entity.isDiving() && !entity.isRiverbed()) {
+        if (state.diving && !state.riverbed) {
             this.poseDiveDescent(ageInTicks, headPitchRad);
-        } else if (entity.isDiving()) {
+        } else if (state.diving) {
             this.poseRiverbed(limbSwing, limbSwingAmount, ageInTicks, headPitchRad);
-        } else if (entity.isResting() && !entity.isInWater() && entity.onGround()) {
+        } else if (state.resting && !state.isInWater && state.onGround) {
             this.poseSitting(entityId, ageInTicks, headYaw, headPitchRad);
-        } else if (entity.isGrazing() && !entity.isInWater()) {
+        } else if (state.grazing && !state.isInWater) {
             this.poseGrazing(limbSwing, limbSwingAmount, ageInTicks);
-        } else if (entity.isInWater() && limbSwingAmount < 0.05F) {
+        } else if (state.isInWater && limbSwingAmount < 0.05F) {
             this.poseFloating(ageInTicks, headPitchRad);
         } else {
             this.poseWalking(limbSwing, limbSwingAmount, headPitchRad);
         }
     }
 
-    private void resetPose() {
+    private void resetCapybaraPose() {
         this.head.y = -6.0F;
         this.head.z = -5F;
         this.body.y = -4.0F;
@@ -250,21 +252,4 @@ public class CapybaraModel<T extends CapybaraEntity> extends HierarchicalModel<T
         return t < 5 ? t / 5F : (10 - t) / 5F;
     }
 
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int i, int j, int k) {
-        if (this.young) {
-            poseStack.pushPose();
-            poseStack.scale(0.5f, 0.5f, 0.5f);
-            poseStack.translate(0.0F, 1.5F, 0.0F);
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-            poseStack.popPose();
-        } else {
-            super.renderToBuffer(poseStack, vertexConsumer, i, j, k);
-        }
-    }
-
-    @Override
-    public @NotNull ModelPart root() {
-        return this.root;
-    }
 }

@@ -4,7 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
-import net.untamed.entity.AbstractLionEntity;
+import net.untamed.entity.render.state.LionRenderState;
 
 @Environment(EnvType.CLIENT)
 public class LionPoses {
@@ -20,13 +20,13 @@ public class LionPoses {
     private float playAmount;
     private float sleepSide;
 
-    public void prepare(AbstractLionEntity entity, float partialTick) {
-        this.sleepAmount = entity.getSleepAmount(partialTick);
-        this.stalkAmount = entity.getStalkAmount(partialTick);
-        this.roarAmount = entity.getRoarAmount(partialTick);
-        this.warnAmount = entity.getWarnAmount(partialTick);
-        this.playAmount = entity.getPlayAmount(partialTick);
-        this.sleepSide = entity.getRestVariant() == 0 ? 1.0F : -1.0F;
+    public void prepare(LionRenderState state) {
+        this.sleepAmount = state.sleepAmount;
+        this.stalkAmount = state.stalkAmount;
+        this.roarAmount = state.roarAmount;
+        this.warnAmount = state.warnAmount;
+        this.playAmount = state.playAmount;
+        this.sleepSide = state.sleepSide;
     }
 
     public void apply(ModelPart body, ModelPart head, ModelPart tail, ModelPart rightFrontLeg, ModelPart leftFrontLeg, ModelPart rightBackLeg, ModelPart leftBackLeg, float ageInTicks) {

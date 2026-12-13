@@ -11,12 +11,13 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.Biome;
@@ -31,6 +32,7 @@ import net.untamed.init.TagInit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
 
 public class RhinoEntity extends HerdBovineEntity {
 
@@ -68,11 +70,11 @@ public class RhinoEntity extends HerdBovineEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 60.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.2D)
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 60.0D).add(Attributes.FOLLOW_RANGE, 16.0D).add(Attributes.MOVEMENT_SPEED, 0.2D)
                 .add(Attributes.ATTACK_DAMAGE, 9.0D).add(Attributes.ATTACK_KNOCKBACK, 1.0D).add(Attributes.ARMOR, 4.0D).add(Attributes.KNOCKBACK_RESISTANCE, 0.75D);
     }
 
-    public static boolean checkRhinoEntitySpawnRules(EntityType<RhinoEntity> entityType, LevelAccessor levelAccessor, MobSpawnType mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
+    public static boolean checkRhinoEntitySpawnRules(EntityType<RhinoEntity> entityType, LevelAccessor levelAccessor, EntitySpawnReason mobSpawnType, BlockPos blockPos, RandomSource randomSource) {
         Holder<Biome> holder = levelAccessor.getBiome(blockPos);
         return !holder.is(BiomeTags.IS_SAVANNA)
                 ? checkAnimalSpawnRules(entityType, levelAccessor, mobSpawnType, blockPos, randomSource)
@@ -86,7 +88,7 @@ public class RhinoEntity extends HerdBovineEntity {
 
     @Override
     public boolean isRestTime() {
-        long time = this.level().getDayTime() % 24000L;
+        long time = this.level().getOverworldClockTime() % 24000L;
         return time >= 4000L && time <= 9000L;
     }
 
@@ -128,7 +130,7 @@ public class RhinoEntity extends HerdBovineEntity {
     public void grazeAt(BlockPos pos) {
         Level level = this.level();
         BlockState state = level.getBlockState(pos);
-        if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && state.is(Blocks.TALL_GRASS) && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER) {
+        if ((level instanceof ServerLevel griefLevel && griefLevel.getGameRules().get(GameRules.MOB_GRIEFING)) && state.is(Blocks.TALL_GRASS) && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER) {
             level.setBlock(pos, Blocks.SHORT_GRASS.defaultBlockState(), 3);
             return;
         }
@@ -172,7 +174,7 @@ public class RhinoEntity extends HerdBovineEntity {
     }
 
     private Vec3 getWindDirection() {
-        long day = this.level().getDayTime() / 24000L;
+        long day = this.level().getOverworldClockTime() / 24000L;
         float yaw = (Mth.murmurHash3Mixer((int) day) & 0xFFFF) / 65536.0F * Mth.TWO_PI;
         return new Vec3(Mth.cos(yaw), 0.0D, Mth.sin(yaw));
     }
